@@ -3,9 +3,9 @@
 // in the omp console under the editor (console.js). Also the dialogs that create and configure
 // agents, and the model list they and the console share.
 import { focusConsole, showConversation } from "/console.js";
-import { showAgentView } from "/helpers.js";
+import { openHelper, showAgentView } from "/helpers.js";
 import { togglePane } from "/layout.js";
-import { formatCad, runningCount } from "/transcript.js";
+import { formatCad, LiveHelperGroups, runningCount } from "/transcript.js";
 import { $, ask, call, fail, findModel, h, pathKey, plural, selectedAgent, setModels, setTitle, state } from "/ui.js";
 
 const SELECTED_KEY = "omp-ide:selected:";
@@ -67,15 +67,35 @@ const formatContext = tokens => (tokens >= 1e6 ? `${+(tokens / 1e6).toFixed(1)}M
 /** The folder's default agent first, then the others in the order they were made. */
 const ordered = () => [...state.agents.values()].sort((a, b) => isDefaultAgent(b) - isDefaultAgent(a) || a.createdAt - b.createdAt);
 
+const BUSY = new Set(["starting", "working", "attention"]);
 /** True while any agent of this folder is starting, working or asking. */
-export const anyAgentBusy = () => [...state.agents.values()].some(agent => ["starting", "working", "attention"].includes(agent.status));
+export const anyAgentBusy = () => [...state.agents.values()].some(agent => BUSY.has(agent.status));
 
 // ── Agent list ───────────────────────────────────────────────────────────────
+
+/** The open agent's card grows while it works, listing the helper agents of its current run. */
+const isExpanded = agent => agent.id === state.selectedId && BUSY.has(agent.status);
+const helperNote = h("div", { class: "agent-card-helpers-note" });
+// One list, moved into whichever card is expanded, so its rows update in place as helpers report.
+// Clicks on it open a helper rather than the card's agent.
+const helperBox = h("div", { class: "agent-card-helpers", onclick: event => event.stopPropagation() }, helperNote);
+const helperRows = new LiveHelperGroups(helperBox, openHelper);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let expandedId = null;
+
+function renderHelperBox(agent) {
+	helperRows.render(agent);
+	const subs = agent.subagents;
+	const running = runningCount(subs);
+	helperNote.textContent = subs.length
+		? `Helper agents (${subs.length}) · ${running ? `${running} running` : "all finished"}`
+		: "No helper agents yet: it's working on its own.";
+}
 
 function usageText(agent) {
 	const running = runningCount(agent.subagents);
 	const usage = [];
-	if (running) usage.push(`${plural(running, "helper")} running`);
+	if (running && !isExpanded(agent)) usage.push(`${plural(running, "helper")} running`);
 	if (agent.contextPercent != null) usage.push(`${Math.round(agent.contextPercent)}% of memory used`);
 	if (agent.cost > 0) {
 		const spent = formatCad(agent.cost);
@@ -87,11 +107,19 @@ function usageText(agent) {
 function agentCard(agent, usage = usageText(agent)) {
 	const { id } = agent;
 	const selected = id === state.selectedId;
+	const expanded = isExpanded(agent);
 	const open = () => selectAgent(id, { focus: true });
+	if (expanded) {
+		renderHelperBox(agent);
+		if (expandedId !== id && !reduceMotion.matches) {
+			helperBox.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+		}
+		expandedId = id;
+	} else if (expandedId === id) expandedId = null;
 	return h(
 		"div",
 		{
-			class: `agent-card${selected ? " selected" : ""}`,
+			class: `agent-card${selected ? " selected" : ""}${expanded ? " expanded" : ""}`,
 			role: "option",
 			"aria-selected": String(selected),
 			tabindex: "0",
@@ -130,6 +158,7 @@ function agentCard(agent, usage = usageText(agent)) {
 				openSettings(id);
 			},
 		}),
+		expanded ? helperBox : null,
 	);
 }
 
@@ -146,6 +175,8 @@ function renderTitle() {
 function updateCard(before, agent) {
 	if (!before) return renderList();
 	if ((before.status === "attention") !== (agent.status === "attention")) renderTitle();
+	// Helper progress changes only the open card's list, which updates in place.
+	if (isExpanded(agent)) renderHelperBox(agent);
 	const usage = usageText(agent);
 	if (
 		before.status === agent.status && before.error === agent.error && before.name === agent.name &&

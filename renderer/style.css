@@ -248,13 +248,13 @@ select { width: auto; cursor: pointer; }
 #term-log { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
 #console-subagents { width: 340px; flex: none; overflow-y: auto; padding: 8px 10px 8px 0; }
 /* Narrow column: name, time and tokens on top; agent type and model underneath. */
-#console-subagents .sub-row { grid-template-columns: 16px auto minmax(0, 1fr) auto auto; grid-template-areas: "state name name time tokens" ". type model model model"; row-gap: 1px; }
-#console-subagents .sub-row > .state { grid-area: state; }
-#console-subagents .sub-row > .sub-name { grid-area: name; }
-#console-subagents .sub-row > .sub-type { grid-area: type; justify-self: start; }
-#console-subagents .sub-row > .sub-model { grid-area: model; font-size: 0.8rem; }
-#console-subagents .sub-row > .sub-num:nth-child(5) { grid-area: time; }
-#console-subagents .sub-row > .sub-num:nth-child(6) { grid-area: tokens; }
+:is(#console-subagents, .agent-card-helpers) .sub-row { grid-template-columns: 16px auto minmax(0, 1fr) auto auto; grid-template-areas: "state name name time tokens" ". type model model model"; row-gap: 1px; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .state { grid-area: state; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .sub-name { grid-area: name; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .sub-type { grid-area: type; justify-self: start; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .sub-model { grid-area: model; font-size: 0.8rem; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .sub-num:nth-child(5) { grid-area: time; }
+:is(#console-subagents, .agent-card-helpers) .sub-row > .sub-num:nth-child(6) { grid-area: tokens; }
 @container (max-width: 640px) {
 	.console-body { flex-direction: column; }
 	#console-subagents { width: auto; max-height: 45%; padding: 0 10px 8px; }
@@ -352,6 +352,9 @@ select { width: auto; cursor: pointer; }
 .agent-card-usage { color: var(--muted); font-size: 0.78rem; }
 .agent-card-error { color: var(--danger); font-size: 0.8rem; overflow-wrap: anywhere; }
 .agent-card-settings { align-self: center; opacity: 0.55; }
+/* The open agent's helpers, under its details while it works. */
+.agent-card-helpers { grid-column: 2 / -1; display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); cursor: default; }
+.agent-card-helpers-note { font-size: 0.78rem; color: var(--muted); }
 .agent-card:hover .agent-card-settings, .agent-card-settings:focus-visible { opacity: 1; }
 .agent-none { color: var(--muted); text-align: center; padding: 16px; }
 

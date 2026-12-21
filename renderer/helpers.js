@@ -115,7 +115,8 @@ function renderView() {
 	}
 }
 
-function openHelper(runStartedAt, id) {
+/** Shows one helper's transcript in the Helper agents tab. */
+export function openHelper(runStartedAt, id) {
 	clearTimeout(refreshTimer);
 	refreshTimer = 0;
 	open = { runStartedAt, id, shown: new Map(), loading: true };
