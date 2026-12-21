@@ -1,0 +1,27 @@
+/* Basic – Light: the original look on a light background. */
+[data-theme="basic-light"] {
+	color-scheme: light;
+	--bg: #f6f6f4;
+	--surface: #ffffff;
+	--surface-2: #efefec;
+	--border: #dcdcd6;
+	--text: #1d1d1b;
+	--muted: #6b6b66;
+	--accent: #3157d5;
+	--accent-text: #ffffff;
+	--accent-soft: #e6ebfb;
+	--ok: #2e8b57;
+	--warn: #b7791f;
+	--warn-soft: #fdf3dc;
+	--danger: #c0392b;
+	--danger-soft: #fbe9e7;
+	--code-bg: #f0f0ec;
+	--editor-bg: #fffffe;
+	--shadow: 0 8px 30px rgb(0 0 0 / 0.14);
+	--selection: #c5d2f7;
+	/* Shown in the theme picker's preview; the editor itself uses its built-in light colours. */
+	--syn-keyword: #0000ff;
+	--syn-string: #a31515;
+	--syn-comment: #008000;
+	--syn-function: #795e26;
+}

@@ -1,0 +1,230 @@
+/*
+ * Cyberpunk: neon on near-black, hard angles, glowing edges, techno type.
+ * Tokens first (they also colour this theme's card in the picker), then the rules that reshape
+ * the app when it is the active theme. Values the app reads from script are plain hex.
+ */
+
+@font-face { font-family: "Orbitron"; font-weight: 500; font-display: swap; src: url("/fonts/orbitron-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Orbitron"; font-weight: 700; font-display: swap; src: url("/fonts/orbitron-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Orbitron"; font-weight: 900; font-display: swap; src: url("/fonts/orbitron-latin-900-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 500; font-display: swap; src: url("/fonts/rajdhani-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 600; font-display: swap; src: url("/fonts/rajdhani-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 700; font-display: swap; src: url("/fonts/rajdhani-latin-700-normal.woff2") format("woff2"); }
+
+[data-theme="cyberpunk"] {
+	--bg: #05060f;
+	--surface: #0b0d1e;
+	--surface-2: #12152e;
+	--border: #27306a;
+	--text: #d6f6ff;
+	--muted: #7c8bc0;
+	--accent: #00e5ff;
+	--accent-2: #ff2bd6;
+	--accent-3: #f9f002;
+	--accent-text: #05060f;
+	--accent-soft: #00e5ff1f;
+	--ok: #19ffa0;
+	--warn: #f9f002;
+	--warn-soft: #f9f00214;
+	--danger: #ff3860;
+	--danger-soft: #ff38601f;
+	--code-bg: #070818;
+	--editor-bg: #080a1a;
+	--editor-line: #00e5ff0d;
+	--editor-selection: #ff2bd655;
+	--selection: #ff2bd666;
+	--bubble-bg: #ff2bd61a;
+	--titlebar-bg: #070818;
+	--titlebar-text: #00e5ff;
+	--statusbar-bg: linear-gradient(90deg, #ff2bd6, #7a2bff 55%, #00e5ff);
+	--statusbar-text: #05060f;
+	--shadow: 0 0 0 1px #00e5ff40, 0 0 44px #00e5ff26, 0 24px 60px #000000cc;
+	--backdrop:
+		linear-gradient(#00e5ff0a 1px, transparent 1px) 0 0 / 100% 32px,
+		linear-gradient(90deg, #00e5ff0a 1px, transparent 1px) 0 0 / 32px 100%,
+		radial-gradient(ellipse at 15% 0%, #ff2bd61f, transparent 55%),
+		radial-gradient(ellipse at 100% 100%, #00e5ff17, transparent 50%),
+		var(--bg);
+
+	--syn-keyword: #ff2bd6;
+	--syn-string: #f9f002;
+	--syn-number: #ff9e3d;
+	--syn-comment: #5c6aa8;
+	--syn-function: #00e5ff;
+	--syn-type: #19ffa0;
+
+	--radius-s: 0;
+	--radius-m: 0;
+	--radius-l: 0;
+	--radius-pill: 0;
+	--radius-bubble: 0;
+	--font-ui: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+	--font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
+	--font-prose: var(--font-mono);
+	--ui-size: 15px;
+}
+
+/* How this theme's card looks in the picker, whichever theme is active. */
+.theme-card[data-theme="cyberpunk"] b { text-transform: uppercase; letter-spacing: 0.1em; color: #fff; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); }
+.theme-card[data-theme="cyberpunk"] .mini-send { background: var(--accent-3); }
+
+@keyframes cp-glitch {
+	0%, 91%, 100% { text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); transform: none; }
+	92% { text-shadow: -4px 0 var(--accent-2), 4px 0 var(--accent); transform: translateX(2px) skewX(-8deg); }
+	94% { text-shadow: 4px 0 var(--accent-2), -4px 0 var(--accent); transform: translateX(-2px); }
+	96% { text-shadow: -2px 0 var(--accent-2), 2px 0 var(--accent); transform: skewX(4deg); }
+}
+@keyframes cp-pulse { 50% { box-shadow: 0 0 2px currentColor; opacity: 0.55; } }
+
+html[data-theme="cyberpunk"] {
+	/* ── Controls ──────────────────────────────────────────────────────── */
+
+	/* Buttons are notched plates: the element paints the edge, ::before paints the face inside it. */
+	.btn {
+		--edge: var(--border);
+		--fill: var(--surface-2);
+		--notch: 7px;
+		position: relative;
+		isolation: isolate;
+		border: 0;
+		background: var(--edge);
+		color: var(--accent);
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		clip-path: polygon(0 0, calc(100% - var(--notch)) 0, 100% var(--notch), 100% 100%, var(--notch) 100%, 0 calc(100% - var(--notch)));
+		transition: color 0.12s, text-shadow 0.12s;
+	}
+	.btn::before { content: ""; position: absolute; inset: 1px; z-index: -1; background: var(--fill); clip-path: inherit; transition: background-color 0.12s; }
+	.btn:hover:not(:disabled) { --edge: var(--accent); --fill: #06283a; background: var(--edge); color: #fff; text-shadow: 0 0 8px var(--accent); filter: none; }
+	.btn:focus-visible { outline: none; --edge: var(--accent-3); }
+	.btn.primary { --edge: var(--accent-3); --fill: var(--accent-3); color: var(--accent-text); font-weight: 700; }
+	.btn.primary:hover:not(:disabled) { --edge: #fff; --fill: #fffb6b; color: var(--accent-text); text-shadow: none; }
+	.btn.danger { --edge: var(--danger); --fill: #2a0714; color: var(--danger); }
+	.btn.danger:hover:not(:disabled) { --edge: var(--danger); --fill: var(--danger); color: var(--accent-text); text-shadow: none; }
+	.btn.danger-ghost { --edge: transparent; --fill: transparent; color: var(--danger); }
+	.btn.danger-ghost:hover:not(:disabled) { --edge: var(--danger); --fill: #2a0714; color: var(--danger); text-shadow: none; }
+	.icon-btn:hover, .text-btn:hover { background: #00e5ff14; color: var(--accent); }
+
+	input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px #00e5ff44; }
+	select { color: var(--accent); font-weight: 600; }
+
+	/* ── Title bar and status bar ──────────────────────────────────────── */
+
+	#titlebar { border-bottom-color: var(--accent-2); box-shadow: 0 0 18px #ff2bd655; }
+	.app-name { color: #fff; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; animation: cp-glitch 7s infinite; }
+	.title-btn { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+	.title-btn:hover { background: #00e5ff14; color: var(--accent); text-shadow: 0 0 8px var(--accent); }
+	#title-text { font-family: var(--font-mono); font-size: 0.75rem; }
+	#statusbar { font-family: var(--font-mono); font-size: 0.72rem; }
+
+	/* ── Panes ─────────────────────────────────────────────────────────── */
+
+	/* Faint scanlines over the side panels only; the code editor stays clean. */
+	.pane::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 2px, #00000026 2px 3px); }
+	.pane-head { border-bottom-color: #00e5ff55; background: linear-gradient(90deg, #00e5ff14, transparent 70%); }
+	.pane-title { color: var(--accent); font-size: 0.66rem; letter-spacing: 0.2em; }
+	.pane-title::before { content: "// "; color: var(--accent-2); }
+
+	.tree-row:hover { background: #00e5ff12; box-shadow: inset 2px 0 0 var(--accent); }
+	.tree-row.active { background: linear-gradient(90deg, #ff2bd638, transparent 85%); box-shadow: inset 2px 0 0 var(--accent-2); color: #fff; }
+	.tree-name.folder { color: var(--accent); }
+	.chevron { color: var(--accent-2); }
+
+	/* ── Editor ────────────────────────────────────────────────────────── */
+
+	.tab { font-family: var(--font-mono); font-size: 0.8rem; }
+	.tab.active { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent-2), inset 0 14px 14px -14px #ff2bd6aa; }
+	.tab-close:hover { background: #00e5ff26; }
+	.editor-empty h2, dialog h2 { color: #fff; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); }
+	.editor-empty p, .agent-empty > p, .request .question, .lead { font-family: var(--font-mono); font-size: 13px; }
+	.keys dt { background: transparent; border-color: var(--accent); color: var(--accent); }
+
+	/* ── omp console ───────────────────────────────────────────────────── */
+
+	#term-log { color: #b8f4ff; }
+	.term-prompt { color: var(--accent-2); text-shadow: 0 0 8px var(--accent-2); }
+	#term-form { border-top-color: #00e5ff33; }
+	#term-input { color: var(--accent); caret-color: var(--accent-3); }
+
+	/* ── Agent panel ───────────────────────────────────────────────────── */
+
+	.agent-empty h2 { color: #fff; letter-spacing: 0.1em; text-transform: uppercase; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); }
+
+	.agent-card { background: #0b0d1ecc; }
+	.agent-card:hover { box-shadow: 0 0 14px #00e5ff33; }
+	.agent-card.selected { background: linear-gradient(90deg, #ff2bd629, transparent 85%), #0b0d1e; border-color: var(--accent-2); box-shadow: inset 3px 0 0 var(--accent-2), 0 0 18px #ff2bd633; }
+	.agent-card-name, .console-agent { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+	.agent-card-meta, .agent-card-usage { font-family: var(--font-mono); font-size: 0.74rem; }
+	.agent-card-status { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
+	.agent-card-new { background: var(--accent-3); color: #000; }
+	.dot { border-radius: 0; transform: rotate(45deg); }
+	.dot.starting, .dot.working { animation: cp-pulse 1s ease-in-out infinite; }
+	.dot.attention { animation: cp-pulse 0.7s ease-in-out infinite; }
+	.dot.asleep { border-width: 1px; }
+
+	.md, .msg-user { font-size: 13px; line-height: 1.6; }
+	.helper-transcript .msg-user { border: 1px solid #ff2bd666; border-right: 3px solid var(--accent-2); }
+	.msg-user .attached { color: var(--accent-2); font-family: var(--font-ui); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+	.md h1, .md h2, .md h3 { color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+	.md h1 { font-size: 1.05rem; } .md h2 { font-size: 0.95rem; } .md h3 { font-size: 0.85rem; }
+	.md a { text-shadow: 0 0 8px #00e5ff88; }
+	.md code { background: #ff2bd61a; color: #ff8be9; }
+	.md blockquote { border-left-color: var(--accent-2); }
+	.md th { background: #00e5ff14; color: var(--accent); }
+	pre.code { border-left: 2px solid var(--accent); }
+	.copy { background: var(--surface-2); color: var(--accent); }
+
+	details.block { background: #0b0d1ecc; border-left: 2px solid var(--accent); }
+	details.block .title { letter-spacing: 0.06em; text-transform: uppercase; }
+	details.thinking { border-left: 2px dashed var(--accent-2); }
+	details.thinking .title { color: var(--accent-2); }
+	.open-file { background: transparent; border-color: var(--accent); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+	.open-file:hover { background: #00e5ff26; }
+	.state.running, .state.pending { border-radius: 0; border-top-color: var(--accent-3); }
+
+	.notice { font-family: var(--font-mono); font-size: 0.74rem; }
+	.notice.output { color: #b8f4ff; border-left: 2px solid var(--accent); }
+	.working { color: var(--accent); font-family: var(--font-display); font-size: 0.66rem; letter-spacing: 0.2em; text-transform: uppercase; }
+	.dots i { border-radius: 0; }
+
+	/* A request for your attention is a hazard plate. */
+	.request { position: relative; padding-top: 18px; background: #14140a; box-shadow: 0 0 22px #f9f00226; }
+	.request::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: repeating-linear-gradient(-45deg, var(--accent-3) 0 8px, var(--bg) 8px 16px); }
+	.request .kicker { font-family: var(--font-display); font-size: 0.66rem; letter-spacing: 0.16em; }
+	.context-chip b { color: var(--accent); }
+	.hint { font-family: var(--font-mono); font-size: 0.68rem; }
+
+	/* ── Dialogs and lists ─────────────────────────────────────────────── */
+
+	dialog { border-color: var(--accent); }
+	dialog::backdrop { background: #02030acc; backdrop-filter: blur(3px); }
+	dialog h2 { font-size: 1.05rem; }
+	.field > label, .field > .label { color: var(--accent); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+	.confirm p, .help { font-family: var(--font-mono); font-size: 12px; }
+	.choice:has(input:checked) { border-color: var(--accent-2); background: #ff2bd614; box-shadow: inset 3px 0 0 var(--accent-2); }
+	.choice b { letter-spacing: 0.04em; }
+	.segmented span { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+	.segmented input:checked + span { box-shadow: 0 0 14px #00e5ff88; }
+	.model-group { color: var(--accent-2); font-family: var(--font-display); font-size: 0.6rem; letter-spacing: 0.2em; }
+	.model-item:hover { background: #00e5ff12; }
+	.model-item.selected { color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+	.popover { border-color: var(--accent); }
+	.theme-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent), 0 0 22px #00e5ff66; }
+
+	/* ── Start screen ──────────────────────────────────────────────────── */
+
+	.start h1 { color: #fff; font-size: 2.6rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; animation: cp-glitch 5s infinite; }
+	.recent h2 { color: var(--accent-2); letter-spacing: 0.2em; }
+	.recent-item { background: #0b0d1ecc; border-left: 3px solid var(--accent); }
+	.recent-item:hover { background: #00e5ff12; border-color: var(--accent); box-shadow: 0 0 18px #00e5ff33; }
+	.recent-item b { color: var(--accent); letter-spacing: 0.06em; }
+	.recent-item span { font-family: var(--font-mono); font-size: 0.72rem; }
+
+	.toast { background: var(--bg); color: var(--accent); border: 1px solid var(--accent); box-shadow: 0 0 20px #00e5ff44; font-family: var(--font-mono); font-size: 12px; }
+	.toast.error { background: #1a0510; color: var(--danger); border-color: var(--danger); box-shadow: 0 0 20px #ff386044; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.app-name, .start h1, .dot { animation: none; }
+	}
+}

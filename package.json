@@ -1,0 +1,27 @@
+{
+	"name": "omp-ide",
+	"productName": "omp IDE",
+	"version": "1.0.0",
+	"description": "A desktop IDE whose assistant, commands and models all run through omp",
+	"author": "Baraa",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/BaraaKDev/omp-ui.git"
+	},
+	"private": true,
+	"type": "module",
+	"main": "main.mjs",
+	"scripts": {
+		"start": "electron .",
+		"check": "node check.mjs",
+		"build": "node build.mjs",
+		"install-app": "powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1"
+	},
+	"dependencies": {
+		"monaco-editor": "0.52.2"
+	},
+	"devDependencies": {
+		"electron": "^45.8.2"
+	}
+}

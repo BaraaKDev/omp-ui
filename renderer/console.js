@@ -1,0 +1,503 @@
+// The omp console (the panel under the editor): the conversation of the agent picked in "Your
+// agents" on the right. The folder's default agent is omp itself, started like `omp` in a
+// terminal; the others run on the model and settings they were made with. You ask in plain
+// language and the agent hands parts of the work to helper agents (smol, task, …); they show up
+// here while they run. A line starting with "!" runs a shell command in the agent's session, and
+// "!!" runs one the agent does not get to see. "/" opens omp's commands. Images can be pasted or
+// attached, and each message can say which file is open in the editor. A second tab, "Process
+// summary", keeps the history of the agent's runs: who worked, how long, what it cost.
+import { EFFORT_LABEL, isDefaultAgent, modelName } from "/agents.js";
+import { editorContext, onActiveFileChange } from "/editor.js";
+import { attachGhostText } from "/ghost.js";
+import { renderHelpers, resetHelpers, setHelperSummaries } from "/helpers.js";
+import { togglePane } from "/layout.js";
+import { attachSlashMenu, resetCommands } from "/slash.js";
+import { renderSummaryEntry, RequestList, Transcript, UnfinishedNotice } from "/transcript.js";
+import { $, ask, baseName, call, fail, findModel, h, paneTabs, relativePath, sameData, selectedAgent, state, toast } from "/ui.js";
+
+const STATUS_LABEL = {
+	asleep: "Not started",
+	starting: "Starting…",
+	idle: "Ready",
+	working: "Working…",
+	attention: "Waiting for your answer",
+	error: "Something went wrong",
+};
+const SHARE_FILE_KEY = "omp-ide:share-file";
+const VIEW_KEY = "omp-ide.console-view";
+const DRAFT_KEY = "omp-ide:draft:";
+const HISTORY_KEY = "omp-ide:console-history";
+const MAX_HISTORY = 200;
+const MAX_IMAGES = 8;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Matches the main process's limit; older entries drop off the end. */
+const MAX_SUMMARIES = 100;
+
+const transcript = new Transcript({ list: $("console-list"), scroller: $("term-log"), onChange: renderEmpty });
+const requests = new RequestList($("console-requests"));
+const unfinished = new UnfinishedNotice($("console-unfinished"));
+/** Lines sent from the console, oldest first, for Up and Down; kept between launches. */
+const history = readHistory();
+let historyAt = history.length;
+/** The agent whose conversation is on screen. */
+let shownId = null;
+let attachments = [];
+let sending = false;
+/** The agent running a `!` command; Stop then cancels the command rather than the agent. */
+let shellAgentId = null;
+/** Faded suggestions in the message box: the rest of a word, or the agent's guess at your next message. */
+let ghost = null;
+/** agent id → the suggested next message you turned down with Esc. */
+const dismissed = new Map();
+
+const tabs = paneTabs("terminal", VIEW_KEY, view => {
+	if (view === "summary") unseen = 0;
+	renderTabs();
+	if (view === "console") $("term-input").focus();
+});
+/** Summaries that arrived while the console tab was open, counted on the summary tab. */
+let unseen = 0;
+let summaryLoads = 0;
+/** The open agent's run summaries, oldest first, as the main process keeps them. */
+let runHistory = [];
+
+function readHistory() {
+	try {
+		const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
+		return Array.isArray(saved) ? saved.filter(line => typeof line === "string") : [];
+	} catch {
+		return []; // unreadable: start a fresh history rather than fail to open
+	}
+}
+
+function remember(line) {
+	if (history.at(-1) !== line) history.push(line);
+	if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+	historyAt = history.length;
+	localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+}
+
+/** Unsent text is kept per agent, across agent switches and app restarts. */
+const loadDraft = id => localStorage.getItem(DRAFT_KEY + id) ?? "";
+function saveDraft(id, text) {
+	if (!id) return;
+	if (text) localStorage.setItem(DRAFT_KEY + id, text);
+	else localStorage.removeItem(DRAFT_KEY + id);
+}
+
+function renderEmpty() {
+	const agent = selectedAgent();
+	const empty = Boolean(agent && transcript.agentId && !transcript.loading && !transcript.failed && transcript.size === 0);
+	$("console-empty").hidden = !empty;
+	if (!empty) return;
+	$("console-empty-lead").replaceChildren(
+		...(isDefaultAgent(agent)
+			? [h("b", { text: agent.name }), " is omp itself: the same assistant you get by running ", h("code", { text: "omp" }), " in a terminal, working in this folder with your default model and settings."]
+			: [h("b", { text: agent.name }), ` is one of your agents, working in this folder on ${modelName(agent)}.`]),
+	);
+}
+
+function renderTabs() {
+	const working = selectedAgent()?.status === "working";
+	const { view } = tabs;
+	for (const id of ["console-model", "console-effort", "console-new"]) $(id).classList.toggle("off-view", view !== "console");
+	const count = $("summary-list").childElementCount;
+	$("summary-clear").hidden = view !== "summary" || !count;
+	$("summary-empty").hidden = Boolean(count) || working;
+	$("summary-working").hidden = !working;
+	$("summary-badge").hidden = !unseen;
+	$("summary-badge").textContent = unseen > 9 ? "9+" : String(unseen);
+}
+
+async function loadSummaries(agentId) {
+	const load = ++summaryLoads;
+	let summaries;
+	try {
+		summaries = await call("agents.summaries", { id: agentId });
+	} catch (err) {
+		if (load === summaryLoads) fail(err);
+		return;
+	}
+	if (load !== summaryLoads) return;
+	// A summary event can arrive before the snapshot request resolves.
+	const recent = runHistory;
+	runHistory = summaries.slice();
+	if (recent.length) {
+		const known = new Set(summaries.map(item => item.id));
+		for (const item of recent) if (!known.has(item.id)) runHistory.push(item);
+		if (runHistory.length > MAX_SUMMARIES) runHistory.splice(0, runHistory.length - MAX_SUMMARIES);
+	}
+	// Newest first, with only the newest opened up.
+	const fragment = document.createDocumentFragment();
+	for (let i = runHistory.length - 1; i >= 0; i--) fragment.append(renderSummaryEntry(runHistory[i], i === runHistory.length - 1));
+	$("summary-list").replaceChildren(fragment);
+	renderTabs();
+	setHelperSummaries(runHistory);
+}
+
+function addSummary(summary) {
+	if (runHistory.some(item => item.id === summary.id)) return;
+	runHistory.push(summary);
+	const list = $("summary-list");
+	// The newest run is the one opened up.
+	list.firstElementChild?.removeAttribute("open");
+	list.prepend(renderSummaryEntry(summary, true));
+	if (runHistory.length > MAX_SUMMARIES) {
+		runHistory.shift();
+		list.lastElementChild.remove();
+	}
+	if (tabs.view !== "summary") unseen++;
+	renderTabs();
+	setHelperSummaries(runHistory);
+}
+
+async function clearSummaries() {
+	const agent = selectedAgent();
+	if (!agent) return;
+	const confirmed = await ask({
+		title: `Clear ${agent.name}'s process history?`,
+		message: "The summaries of past runs are forgotten. The conversation itself stays.",
+		okLabel: "Clear history",
+		danger: true,
+	});
+	if (!confirmed) return;
+	try {
+		await call("agents.clearSummaries", { id: agent.id });
+	} catch (err) {
+		fail(err);
+		return;
+	}
+	if (selectedAgent()?.id !== agent.id) return;
+	summaryLoads++;
+	$("summary-list").replaceChildren();
+	renderTabs();
+	runHistory = [];
+	setHelperSummaries(runHistory);
+}
+
+function renderEffort(agent) {
+	const available = agent.thinkingLevels ?? ["auto", "off", ...(findModel(agent.provider, agent.modelId)?.thinking ?? [])];
+	const levels = [...new Set([...available, agent.thinking].filter(Boolean))];
+	const select = $("console-effort");
+	const key = levels.join(",");
+	if (select.dataset.levels !== key) {
+		select.dataset.levels = key;
+		select.replaceChildren(...levels.map(level => h("option", { value: level, text: `Thinking: ${EFFORT_LABEL[level] ?? level}` })));
+	}
+	select.value = agent.thinking ?? "";
+	select.hidden = !agent.thinking || levels.every(level => level === "off" || level === "auto");
+}
+
+/** Offers the open agent's guess at your next message while the box is empty and the agent waits. */
+function offerSuggestion(agent = selectedAgent()) {
+	const suggestion = agent?.status === "idle" && shellAgentId !== agent.id && dismissed.get(agent.id) !== agent.suggestion ? agent.suggestion : null;
+	ghost.offer(agent?.id ?? null, suggestion);
+}
+
+function renderQueue(agent) {
+	const queued = agent ? [...agent.queue.steering, ...agent.queue.followUp] : [];
+	const queue = $("console-queue");
+	queue.hidden = !queued.length;
+	if (!queued.length) return queue.replaceChildren();
+	queue.replaceChildren(
+		h("span", { text: "Waiting to be read:" }),
+		...queued.map(text => h("span", { class: "chip", text, title: text })),
+	);
+}
+
+/** An agent event carries the entire snapshot, including unchanged controls and open forms. */
+function renderConsole(previous) {
+	const agent = selectedAgent();
+	if (!previous || !sameData(previous.subagents, agent.subagents) || !sameData(previous.currentRun, agent.currentRun)) renderHelpers();
+	if (!previous || !sameData(previous.queue, agent.queue)) renderQueue(agent);
+	if (agent && (!previous || !sameData(previous.pending, agent.pending))) requests.render(agent);
+	unfinished.render(agent);
+	if (previous && previous.status === agent.status && previous.name === agent.name && previous.error === agent.error &&
+		previous.provider === agent.provider && previous.modelId === agent.modelId && previous.thinking === agent.thinking &&
+		previous.suggestion === agent.suggestion && sameData(previous.thinkingLevels, agent.thinkingLevels)) return;
+	renderTabs();
+	const shell = Boolean(agent) && shellAgentId === agent.id;
+	$("term-input").disabled = !agent || shell;
+	for (const id of ["console-agent", "console-model", "console-new"]) $(id).hidden = !agent;
+	offerSuggestion(agent);
+	if (!agent) {
+		$("console-status").className = "dot asleep";
+		$("console-effort").hidden = true;
+		$("console-working").hidden = true;
+		$("console-problem").hidden = true;
+		$("term-stop").hidden = true;
+		renderEmpty();
+		return;
+	}
+	$("console-status").className = `dot ${agent.status}`;
+	$("console-status").title = `${agent.name}: ${STATUS_LABEL[agent.status]}`;
+	$("console-agent").textContent = agent.name;
+	$("console-agent").title = `${agent.name} is open in the console. Pick another agent on the right to switch.`;
+	$("console-model").textContent = modelName(agent);
+	renderEffort(agent);
+	$("console-working").hidden = !(agent.status === "starting" || agent.status === "working");
+	$("console-working-text").textContent = agent.status === "starting" ? `Starting ${agent.name}…` : "Working…";
+	$("term-stop").hidden = !(shell || agent.status === "working" || agent.status === "attention");
+	$("console-problem").hidden = agent.status !== "error";
+	$("console-problem-text").textContent = agent.error ?? "";
+	$("term-input").placeholder =
+		agent.status === "working" ? `Add a note for ${agent.name} while it works…` : `Ask ${agent.name} to do something…   / for commands · ! for shell`;
+	renderEmpty();
+}
+
+/** Shows the conversation of the agent selected in "Your agents" and starts its omp session. */
+export function showConversation() {
+	const agent = selectedAgent();
+	const id = agent?.id ?? null;
+	if (id !== shownId) {
+		shownId = id;
+		$("term-input").value = id ? loadDraft(id) : "";
+		setAttachments([]);
+		historyAt = history.length;
+	}
+	requests.clear();
+	unseen = 0;
+	summaryLoads++;
+	$("summary-list").replaceChildren();
+	runHistory = [];
+	resetHelpers();
+	renderConsole();
+	if (!agent) {
+		transcript.clear();
+		return;
+	}
+	if (agent.status === "asleep") call("agents.open", { id }).catch(fail);
+	transcript.load(id);
+	loadSummaries(id);
+}
+
+/** Events from the main process that concern the open conversation (agents.js keeps the list). */
+export function onConsoleEvent(event, previous) {
+	switch (event.type) {
+		case "agent":
+			if (event.agent === selectedAgent()) renderConsole(previous);
+			break;
+		case "ops":
+		case "reset":
+			transcript.handle(event);
+			break;
+		case "summary":
+			if (event.agentId === state.selectedId) addSummary(event.summary);
+			// A finished run, like a finished turn in omp's terminal: guess the next message, unless
+			// you have already started writing one to this agent.
+			if (!loadDraft(event.agentId)) call("agents.suggestNext", { id: event.agentId }).catch(() => {});
+			break;
+		case "models":
+			renderConsole();
+			break;
+		case "agent_removed":
+			resetCommands(event.agentId);
+			dismissed.delete(event.agentId);
+			saveDraft(event.agentId, "");
+			break;
+	}
+}
+
+export function focusConsole() {
+	if (tabs.view !== "console") tabs.show("console");
+	else $("term-input").focus();
+}
+
+// ── What goes with a message ─────────────────────────────────────────────────
+
+function renderContextChip(file) {
+	$("context-chip").hidden = !file;
+	if (file) $("context-file").textContent = baseName(file);
+}
+
+/** The line that tells the agent what the user has open, or "" when that is off or irrelevant. */
+function contextLine(text) {
+	const context = $("context-share").checked && !text.startsWith("/") ? editorContext() : null;
+	if (!context) return "";
+	const where = context.hasSelection
+		? context.startLine === context.endLine
+			? `line ${context.startLine} selected`
+			: `lines ${context.startLine}-${context.endLine} selected`
+		: `cursor on line ${context.startLine}`;
+	return `[Open in my editor: ${relativePath(context.path)}, ${where}]\n\n`;
+}
+
+function setAttachments(next) {
+	attachments = next;
+	$("attachments").hidden = !attachments.length;
+	$("attachments").replaceChildren(
+		...attachments.map(attachment =>
+			h(
+				"div",
+				{ class: "attachment" },
+				h("img", { src: attachment.url, alt: attachment.name }),
+				h("button", {
+					type: "button",
+					text: "×",
+					title: `Remove ${attachment.name}`,
+					onclick: () => setAttachments(attachments.filter(other => other !== attachment)),
+				}),
+			),
+		),
+	);
+}
+
+const readAsDataUrl = file =>
+	new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(reader.result);
+		reader.onerror = () => reject(new Error(`Couldn't read ${file.name}.`));
+		reader.readAsDataURL(file);
+	});
+
+async function addImages(files) {
+	const agent = selectedAgent();
+	if (!agent) return;
+	if (findModel(agent.provider, agent.modelId)?.images === false) {
+		toast(`${modelName(agent)} can't look at images. Pick another model to attach one.`, "error");
+		return;
+	}
+	const next = [...attachments];
+	for (const file of files) {
+		if (!file.type.startsWith("image/")) continue;
+		if (next.length >= MAX_IMAGES) {
+			toast(`You can attach up to ${MAX_IMAGES} images.`, "error");
+			break;
+		}
+		if (file.size > MAX_IMAGE_BYTES) {
+			toast(`${file.name} is larger than 5 MB.`, "error");
+			continue;
+		}
+		try {
+			const url = await readAsDataUrl(file);
+			if (state.selectedId !== agent.id) return;
+			next.push({ name: file.name, mimeType: file.type, data: url.slice(url.indexOf(",") + 1), url });
+		} catch (err) {
+			fail(err);
+		}
+	}
+	setAttachments(next);
+}
+
+/** Puts a file's path into the message box so the next message is about it. */
+export function mentionFile(file) {
+	if (!selectedAgent()) return;
+	togglePane("terminal", true);
+	focusConsole();
+	const input = $("term-input");
+	const mention = `\`${relativePath(file)}\``;
+	input.value = input.value && !/\s$/.test(input.value) ? `${input.value} ${mention} ` : `${input.value}${mention} `;
+	saveDraft(shownId, input.value);
+}
+
+// ── Sending ──────────────────────────────────────────────────────────────────
+
+async function runShell(agent, line) {
+	const share = !line.startsWith("!!");
+	const command = line.slice(share ? 1 : 2).trim();
+	if (!command) return;
+	shellAgentId = agent.id;
+	renderConsole();
+	transcript.scrollToBottom();
+	try {
+		await call("agents.bash", { id: agent.id, command, share });
+	} catch (err) {
+		fail(err);
+	}
+	shellAgentId = null;
+	renderConsole();
+	if (selectedAgent()?.id === agent.id) focusConsole();
+}
+
+async function submit() {
+	const agent = selectedAgent();
+	const input = $("term-input");
+	const line = input.value.trim();
+	if (!agent || sending || shellAgentId === agent.id || (!line && !attachments.length)) return;
+	if (line) remember(line);
+	input.value = "";
+	saveDraft(agent.id, "");
+	if (line.startsWith("!")) return runShell(agent, line);
+	const images = attachments.map(({ mimeType, data }) => ({ mimeType, data }));
+	sending = true;
+	try {
+		await call("agents.prompt", { id: agent.id, text: line ? contextLine(line) + line : "", images });
+		if (selectedAgent()?.id === agent.id) {
+			setAttachments([]);
+			transcript.scrollToBottom();
+		}
+	} catch (err) {
+		fail(err);
+		if (selectedAgent()?.id === agent.id && !input.value) {
+			input.value = line;
+			saveDraft(agent.id, line);
+		}
+	} finally {
+		sending = false;
+	}
+}
+
+export async function startNewChat() {
+	const agent = selectedAgent();
+	if (!agent) return;
+	const confirmed = await ask({
+		title: "Start a new chat?",
+		message: `${agent.name} forgets this conversation and starts fresh. Your files and its process history are not touched.`,
+		okLabel: "Start new chat",
+	});
+	if (confirmed) call("agents.newChat", { id: agent.id }).catch(fail);
+}
+
+export function stopAgent() {
+	const agent = selectedAgent();
+	if (agent) call(shellAgentId === agent.id ? "agents.abortBash" : "agents.abort", { id: agent.id }).catch(fail);
+}
+
+export function initConsole() {
+	attachSlashMenu({ input: $("term-input"), anchor: $("term-form"), agentId: () => state.selectedId });
+	ghost = attachGhostText({ input: $("term-input"), agentId: () => state.selectedId, onDismiss: (id, suggestion) => dismissed.set(id, suggestion) });
+	$("summary-clear").addEventListener("click", clearSummaries);
+	renderTabs();
+	$("term-form").addEventListener("submit", event => {
+		event.preventDefault();
+		submit();
+	});
+	$("term-input").addEventListener("input", event => {
+		saveDraft(shownId, event.target.value);
+		// Emptied again: the agent's guess comes back.
+		if (!event.target.value) offerSuggestion();
+	});
+	$("term-input").addEventListener("keydown", event => {
+		if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+		event.preventDefault();
+		historyAt = Math.max(0, Math.min(history.length, historyAt + (event.key === "ArrowUp" ? -1 : 1)));
+		$("term-input").value = history[historyAt] ?? "";
+		saveDraft(shownId, $("term-input").value);
+	});
+	$("term-input").addEventListener("paste", event => {
+		const images = [...event.clipboardData.files].filter(file => file.type.startsWith("image/"));
+		if (!images.length) return;
+		event.preventDefault();
+		addImages(images);
+	});
+	$("attach").addEventListener("click", () => $("file-input").click());
+	$("file-input").addEventListener("change", event => {
+		addImages([...event.target.files]);
+		event.target.value = "";
+	});
+	$("context-share").checked = localStorage.getItem(SHARE_FILE_KEY) !== "off";
+	$("context-share").addEventListener("change", event => localStorage.setItem(SHARE_FILE_KEY, event.target.checked ? "on" : "off"));
+	onActiveFileChange(renderContextChip);
+	renderContextChip(null);
+	$("term-stop").addEventListener("click", stopAgent);
+	$("console-new").addEventListener("click", startNewChat);
+	$("console-retry").addEventListener("click", () => state.selectedId && call("agents.open", { id: state.selectedId }).catch(fail));
+	$("console-effort").addEventListener("change", event => {
+		const agent = selectedAgent();
+		if (!agent) return;
+		call("agents.update", { id: agent.id, thinking: event.target.value }).catch(err => {
+			fail(err);
+			event.target.value = agent.thinking ?? "";
+		});
+	});
+}

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>omp IDE</title>
+	<script src="/boot.js"></script>
+	<link rel="stylesheet" href="/style.css">
+	<link rel="stylesheet" href="/themes/basic-dark.css">
+	<link rel="stylesheet" href="/themes/basic-light.css">
+	<link rel="stylesheet" href="/themes/cyberpunk.css">
+	<link rel="stylesheet" href="/themes/synthwave.css">
+</head>
+<body>
+	<header id="titlebar">
+		<svg class="app-mark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l6 5-6 5M13 18h6"/></svg>
+		<span class="app-name">omp IDE</span>
+		<nav id="menubar" aria-label="Menus"><button class="title-btn" type="button">File</button><button class="title-btn" type="button">View</button><button class="title-btn" type="button">Agent</button><button class="title-btn" type="button">Help</button></nav>
+		<span id="title-text"></span>
+		<button id="theme-button" class="title-btn" type="button" title="Change how the app looks (Ctrl+Shift+T)">
+			<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6 1-2.5 2.5-2.5H18a3 3 0 0 0 3-3C21 7.5 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/></svg>
+			<span id="theme-name"></span>
+		</button>
+	</header>
+	<!-- Shown until a folder is open. -->
+	<section id="start" class="start" hidden>
+		<h1>omp IDE</h1>
+		<p class="lead">Open the folder you want to work in. Its files appear on the left, the editor in the middle, and your omp agents on the right.</p>
+		<button id="start-open" class="btn primary big" type="button">Open Folder…</button>
+		<div id="recent" class="recent" hidden>
+			<h2>Recent folders</h2>
+			<div id="recent-list"></div>
+		</div>
+	</section>
+
+	<div id="ide" hidden>
+		<aside id="explorer" class="pane">
+			<div class="pane-head">
+				<span id="workspace-name" class="pane-title"></span>
+				<button id="explorer-new-file" class="icon-btn" type="button" title="New file" aria-label="New file">
+					<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>
+				</button>
+				<button id="explorer-new-folder" class="icon-btn" type="button" title="New folder" aria-label="New folder">
+					<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+				</button>
+				<button id="explorer-refresh" class="icon-btn" type="button" title="Refresh" aria-label="Refresh">
+					<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/></svg>
+				</button>
+			</div>
+			<div id="tree" role="tree" aria-label="Files"></div>
+		</aside>
+		<div class="splitter" data-resize="explorer"></div>
+
+		<section id="center">
+			<div id="tabs" role="tablist"></div>
+			<div id="editor-notice" class="editor-notice" hidden>
+				<span id="notice-text"></span>
+				<button id="notice-primary" class="btn" type="button"></button>
+				<button id="notice-secondary" class="btn" type="button"></button>
+			</div>
+			<div id="editor-host" hidden></div>
+			<div id="editor-empty" class="editor-empty">
+				<h2>No file open</h2>
+				<p>Pick a file on the left to read or edit it, or ask an agent in the omp console below to do the work for you.</p>
+				<dl class="keys">
+					<dt>Ctrl+S</dt><dd>Save the file</dd>
+					<dt>Ctrl+L</dt><dd>Write to the agent</dd>
+					<dt>Ctrl+`</dt><dd>Show or hide the omp console</dd>
+					<dt>Ctrl+O</dt><dd>Open another folder</dd>
+					<dt>Ctrl+Shift+T</dt><dd>Change the look</dd>
+				</dl>
+			</div>
+			<div class="splitter horizontal" data-resize="terminal"></div>
+			<section id="terminal" class="pane">
+				<div class="pane-head">
+					<span id="console-status" class="dot asleep"></span>
+					<div class="pane-tabs" role="tablist" aria-label="omp console views">
+						<button id="tab-console" class="pane-title pane-tab" type="button" role="tab" aria-controls="console-view" data-view="console">omp console</button>
+						<button id="tab-summary" class="pane-title pane-tab" type="button" role="tab" aria-controls="summary-view" data-view="summary">Process summary<span id="summary-badge" class="tab-badge" hidden></span></button>
+					</div>
+					<div class="console-info">
+						<span id="console-agent" class="console-agent"></span>
+						<button id="console-model" class="text-btn console-model" type="button" title="Change this agent's model. Helper agents keep the models omp has set for them."></button>
+						<select id="console-effort" class="console-effort" title="How hard the model thinks before answering"></select>
+						<button id="console-new" class="text-btn" type="button" title="Start over with an empty conversation">New chat</button>
+						<button id="summary-clear" class="text-btn" type="button" title="Forget the summaries of past runs" hidden>Clear history</button>
+					</div>
+				</div>
+				<div id="summary-view" class="summary-view" role="tabpanel" aria-labelledby="tab-summary" hidden>
+					<div id="summary-working" class="working" hidden><span class="dots"><i></i><i></i><i></i></span><span>The agent is working. Its summary appears here when it finishes.</span></div>
+					<div id="summary-list" class="summary-list"></div>
+					<div id="summary-empty" class="console-empty" hidden><p>Each time you ask this agent something in the console, a summary of the run lands here: which agents worked on it (the agent itself and its <b>smol</b>, <b>task</b> and other helpers), how long it took, the tokens used, and an estimated cost in Canadian dollars.</p></div>
+				</div>
+				<div id="console-view" class="console-view" role="tabpanel" aria-labelledby="tab-console">
+					<div class="console-body">
+						<div id="term-log" aria-live="polite">
+							<div id="console-list" class="console-list"></div>
+							<div id="console-empty" class="console-empty" hidden>
+								<p id="console-empty-lead"></p>
+								<p>Ask it for anything. For bigger jobs it splits the work and hands parts to helper agents on other models, such as <b>smol</b> for quick lookups and <b>task</b> for heavier work. You'll see them here while they run; when it's all done, the <b>Process summary</b> tab shows who worked on it, for how long, and what it cost.</p>
+								<p>Type <code>/</code> for omp's commands. Start a line with <code>!</code> to run a shell command omp can see, or <code>!!</code> to keep it to yourself. As you type, omp may suggest the rest of a word in faded text; press <code>Tab</code> to take it. Paste or attach images to show it a picture.</p>
+								<p>To talk to another agent, click it in <b>Your agents</b> on the right.</p>
+							</div>
+							<div id="console-problem" class="problem" hidden>
+								<p id="console-problem-text"></p>
+								<button id="console-retry" class="btn" type="button">Try again</button>
+							</div>
+							<div id="console-working" class="working" hidden><span class="dots"><i></i><i></i><i></i></span><span id="console-working-text"></span></div>
+						</div>
+						<div id="console-subagents" class="subagents" hidden></div>
+					</div>
+					<div id="console-unfinished" class="requests"></div>
+					<div id="console-requests" class="requests"></div>
+					<div id="console-queue" class="queue" hidden></div>
+					<div id="attachments" class="attachments" hidden></div>
+					<form id="term-form" autocomplete="off">
+						<span class="term-prompt">❯</span>
+						<input id="term-input" type="text" spellcheck="false" aria-label="Message the agent">
+						<label id="context-chip" class="context-chip" hidden title="When on, each message tells the agent which file and lines you are looking at">
+							<input id="context-share" type="checkbox"> Sees <b id="context-file"></b>
+						</label>
+						<button id="attach" class="icon-btn" type="button" title="Attach images" aria-label="Attach images">
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5 12.5 21a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>
+						</button>
+						<button id="term-stop" class="btn danger" type="button" hidden>Stop</button>
+						<input id="file-input" type="file" accept="image/*" multiple hidden>
+					</form>
+				</div>
+			</section>
+		</section>
+		<div class="splitter" data-resize="agent"></div>
+
+		<aside id="agent-pane" class="pane">
+			<div class="pane-head">
+				<div class="pane-tabs" role="tablist" aria-label="Agents">
+					<button id="tab-agents" class="pane-title pane-tab" type="button" role="tab" aria-controls="agents-view" data-view="agents">Your agents</button>
+					<button id="tab-helpers" class="pane-title pane-tab" type="button" role="tab" aria-controls="helpers-view" data-view="helpers">Helper agents<span id="helpers-badge" class="tab-badge" hidden></span></button>
+				</div>
+			</div>
+
+			<!-- Helper agents started by the agent open in the omp console: running now and from past runs. -->
+			<section id="helpers-view" class="helpers-view" role="tabpanel" aria-labelledby="tab-helpers" hidden>
+				<div id="helpers-list" class="helpers-list"></div>
+				<div id="helpers-empty" class="agent-empty" hidden>
+					<h2>No helper agents yet</h2>
+					<p>When you ask the agent in the omp console something, it can hand parts of the work to helper agents on other models, such as <b>smol</b> for quick lookups and <b>task</b> for heavier work. They show up here, and you can open each one to see what it did.</p>
+				</div>
+				<div id="helper-detail" class="helper-detail" hidden>
+					<header class="helper-head">
+						<button id="helper-back" class="btn" type="button">← All helpers</button>
+						<div id="helper-title" class="helper-title"></div>
+					</header>
+					<div id="helper-scroller" class="helper-scroller">
+						<div id="helper-transcript" class="helper-transcript"></div>
+						<p id="helper-note" class="helper-note" hidden></p>
+					</div>
+					<p class="hint helper-hint">Helper agents take their instructions from the agent that started them. To change what one does, ask that agent in the omp console.</p>
+				</div>
+			</section>
+
+			<section id="agents-view" class="agents-view" role="tabpanel" aria-labelledby="tab-agents">
+				<div class="agents-tools">
+					<input id="agent-search" type="search" placeholder="Search agents…" aria-label="Search agents">
+					<button id="new-agent" class="btn primary" type="button" title="Add another agent to this folder">+ New agent</button>
+				</div>
+				<p id="no-models" class="callout" hidden></p>
+				<div id="agent-list" class="agent-list" role="listbox" aria-label="Your agents"></div>
+				<p id="agent-none" class="agent-none" hidden></p>
+				<p class="hint agents-hint">Click an agent to talk to it in the omp console below the editor.</p>
+			</section>
+		</aside>
+
+		<footer id="statusbar">
+			<span id="status-left"></span>
+			<span id="status-right"></span>
+		</footer>
+	</div>
+
+	<div id="model-pop" class="popover" hidden></div>
+
+	<dialog id="dlg-agent">
+		<form id="agent-form" method="dialog" autocomplete="off">
+			<h2>New agent</h2>
+
+			<div class="field">
+				<label for="f-model-search">1. Which model should it use?</label>
+				<div id="f-models"></div>
+			</div>
+
+			<div class="field" id="f-effort-field">
+				<span class="label">Thinking effort</span>
+				<div id="f-effort" class="segmented" role="radiogroup" aria-label="Thinking effort"></div>
+				<p class="help">How hard the model thinks before it answers. Higher is slower and costs more. Auto lets omp decide.</p>
+			</div>
+
+			<div class="field">
+				<span class="label">2. How much freedom does it get?</span>
+				<div id="f-approval" class="choices"></div>
+			</div>
+
+			<div class="field">
+				<label for="f-name">Name <span class="optional">optional</span></label>
+				<input id="f-name" type="text" maxlength="60" placeholder="For example: Reviewer, Test writer">
+				<p class="help">It works in <span id="f-folder" class="readonly"></span></p>
+			</div>
+
+			<details class="advanced">
+				<summary>Extra instructions</summary>
+				<textarea id="f-instructions" rows="3" maxlength="8000" placeholder="Anything this agent should always keep in mind, e.g. “Explain things simply” or “Always write tests”."></textarea>
+			</details>
+
+			<p id="agent-form-error" class="form-error" hidden></p>
+			<div class="dialog-actions">
+				<button class="btn" type="button" data-close>Cancel</button>
+				<button id="f-create" class="btn primary" type="submit">Create agent</button>
+			</div>
+		</form>
+	</dialog>
+
+	<dialog id="dlg-settings">
+		<form id="settings-form" method="dialog" autocomplete="off">
+			<h2>Agent settings</h2>
+			<div class="field">
+				<label for="s-name">Name</label>
+				<input id="s-name" type="text" maxlength="60" required>
+			</div>
+			<div id="s-approval-field" class="field">
+				<span class="label">How much freedom does it get?</span>
+				<div id="s-approval" class="choices"></div>
+			</div>
+			<p id="s-console-note" class="hint" hidden>This is the folder's default agent: omp started just like <code>omp</code> in a terminal. It uses omp's own permission settings, and it can't be deleted.</p>
+			<div class="field">
+				<label for="s-instructions">Extra instructions</label>
+				<textarea id="s-instructions" rows="3" maxlength="8000"></textarea>
+			</div>
+			<p id="settings-form-error" class="form-error" hidden></p>
+			<div class="dialog-actions">
+				<button id="s-delete" class="btn danger-ghost" type="button">Delete agent</button>
+				<span class="spacer"></span>
+				<button class="btn" type="button" data-close>Cancel</button>
+				<button class="btn primary" type="submit">Save</button>
+			</div>
+		</form>
+	</dialog>
+
+	<dialog id="dlg-confirm">
+		<form method="dialog" class="confirm">
+			<h2 id="c-title"></h2>
+			<p id="c-message"></p>
+			<label id="c-input-wrap" hidden><input id="c-input" type="text" spellcheck="false"></label>
+			<div class="dialog-actions">
+				<button class="btn" type="button" data-close>Cancel</button>
+				<button id="c-ok" class="btn primary" type="submit" value="ok"></button>
+			</div>
+		</form>
+	</dialog>
+
+	<dialog id="dlg-theme">
+		<div class="theme-dialog">
+			<h2>Choose a look</h2>
+			<p class="help">Click one to switch straight away. Everything keeps working the same; only the appearance changes.</p>
+			<div id="theme-cards"></div>
+			<div class="dialog-actions">
+				<button class="btn primary" type="button" data-close>Done</button>
+			</div>
+		</div>
+	</dialog>
+
+	<div id="toasts" popover="manual" aria-live="polite"></div>
+	<script src="/monaco/vs/loader.js"></script>
+	<script type="module" src="/app.js"></script>
+</body>
+</html>
