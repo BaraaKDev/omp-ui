@@ -1,6 +1,10 @@
 # omp IDE
 
-A desktop IDE for [omp](https://omp.sh), the coding agent. The app adds no AI of its own: every agent, model, command and permission prompt you see is a real omp session running behind the window. It gives you:
+A desktop IDE for [omp](https://omp.sh), the coding agent. The app adds no AI of its own: every agent, model, command and permission prompt you see is a real omp session running behind the window.
+
+![omp IDE in the Synthwave theme: the file explorer, the editor, an agent's finished reply in the omp console, and the agents list](docs/screenshots/hero.png)
+
+It gives you:
 
 - A file explorer and a code editor (Monaco, the editor from VS Code).
 - **Your agents**: a searchable list of omp agents, each with its own model, thinking level and freedom (how often it asks before acting). Each card shows whether the agent is idle, working, waiting for you or asleep.
@@ -9,6 +13,28 @@ A desktop IDE for [omp](https://omp.sh), the coding agent. The app adds no AI of
 - **Process summary**: after every request, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
 - Conversations, drafts and summaries are saved automatically. Unfinished work can be resumed after a restart.
 - Four themes: Basic Dark, Basic Light, Cyberpunk and Synthwave.
+
+## Screenshots
+
+**An agent at work.** The Default agent has split a request between three helpers: a `smol` scout and two `task` agents, each shown live with its model, time and tokens.
+
+![The omp console while the Default agent waits on three helper agents](docs/screenshots/working.png)
+
+**Helper agents.** Open any helper to see the instructions it was given and every step it took.
+
+![The Helper agents tab showing one helper's instructions and tool calls](docs/screenshots/helper-detail.png)
+
+**Process summary.** Every request gets a summary: who worked on it, for how long, the tokens used and an estimated cost.
+
+![The Process summary tab for a request handled by four agents](docs/screenshots/summary.png)
+
+**omp's commands.** Type `/` in the console for all of omp's slash commands, with descriptions.
+
+![The slash command menu in the Cyberpunk theme](docs/screenshots/slash.png)
+
+**Themes.** Switch looks at any time with Ctrl+Shift+T.
+
+![The theme picker with Basic Dark, Basic Light, Cyberpunk and Synthwave](docs/screenshots/themes.png)
 
 ## Requirements
 
@@ -67,6 +93,7 @@ main.mjs        Electron main process: windows, menus, file access
 preload.cjs     Bridge between the window and the main process
 lib/            Backend: runs omp in RPC mode and tracks agents, runs and summaries
 renderer/       The window: explorer, editor, agents list, console, themes
+docs/           README screenshots
 build.mjs       Builds dist/omp IDE
 install.ps1     Installs the build for the current user
 ```
