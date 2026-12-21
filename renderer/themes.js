@@ -43,6 +43,14 @@ const THEMES = [
 		editorBase: "vs-dark",
 		editorFromTokens: true,
 	},
+	{
+		id: "feudal-japan",
+		name: "Feudal Japan",
+		blurb: "Black lacquer, vermilion and gold leaf. Mincho lettering, seigaiha waves and a torii at sunset.",
+		dark: true,
+		editorBase: "vs-dark",
+		editorFromTokens: true,
+	},
 ];
 
 const findTheme = id => THEMES.find(theme => theme.id === id);

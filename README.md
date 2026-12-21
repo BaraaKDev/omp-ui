@@ -12,7 +12,7 @@ It gives you:
 - **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did.
 - **Process summary**: after every request, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
 - Conversations, drafts and summaries are saved automatically. Unfinished work can be resumed after a restart.
-- Four themes: Basic Dark, Basic Light, Cyberpunk and Synthwave.
+- Five themes: Basic Dark, Basic Light, Cyberpunk, Synthwave and Feudal Japan.
 
 ## Screenshots
 
@@ -34,7 +34,7 @@ It gives you:
 
 **Themes.** Switch looks at any time with Ctrl+Shift+T.
 
-![The theme picker with Basic Dark, Basic Light, Cyberpunk and Synthwave](docs/screenshots/themes.png)
+![The theme picker with Basic Dark, Basic Light, Cyberpunk, Synthwave and Feudal Japan, shown in the Feudal Japan theme](docs/screenshots/themes.png)
 
 ## Requirements
 
