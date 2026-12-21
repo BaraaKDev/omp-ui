@@ -21,7 +21,7 @@ const isOther = input => "other" in input.dataset;
 let groupSeq = 0;
 
 /** Copies `source`'s allowed children into `target`. Cards allow content only, no controls. */
-function copyChildren(source, target, allowControls) {
+function copyChildren(source, target, controlIds) {
 	for (const node of source.childNodes) {
 		if (node.nodeType === Node.TEXT_NODE) {
 			target.append(node.textContent);
@@ -29,13 +29,13 @@ function copyChildren(source, target, allowControls) {
 		}
 		if (node.nodeType !== Node.ELEMENT_NODE) continue;
 		const tag = node.localName;
-		if (tag === "booldeck" && allowControls) {
+		if (tag === "booldeck" && controlIds) {
 			target.append(buildDeck(node));
 			continue;
 		}
-		if (!CONTENT_TAGS.has(tag) && !(allowControls && CONTROL_TAGS.has(tag))) {
+		if (!CONTENT_TAGS.has(tag) && !(controlIds && CONTROL_TAGS.has(tag))) {
 			// Unknown wrapper: keep its text, drop the element. Scripts and styles vanish entirely.
-			if (!["script", "style", "button"].includes(tag) && !CONTROL_TAGS.has(tag)) copyChildren(node, target, allowControls);
+			if (!["script", "style", "button"].includes(tag) && !CONTROL_TAGS.has(tag)) copyChildren(node, target, controlIds);
 			continue;
 		}
 		if (tag === "input" && !INPUT_TYPES.has((node.getAttribute("type") || "text").toLowerCase())) continue;
@@ -51,7 +51,12 @@ function copyChildren(source, target, allowControls) {
 			if (ATTRIBUTES.has(name)) copy.setAttribute(name, value);
 		}
 		if (tag === "img") copy.setAttribute("src", node.getAttribute("src"));
-		copyChildren(node, copy, allowControls);
+		const id = controlIds?.get(node);
+		if (id) {
+			if (tag === "label") copy.htmlFor = id;
+			else copy.id = id;
+		}
+		copyChildren(node, copy, controlIds);
 		target.append(copy);
 	}
 }
@@ -67,7 +72,7 @@ function buildDeck(deck) {
 		box.className = "deck-card";
 		box.dataset.card = name;
 		const body = document.createElement("div");
-		copyChildren(card, body, false);
+		copyChildren(card, body);
 		const answers = document.createElement("div");
 		answers.className = "deck-answers";
 		const group = `deck-${++groupSeq}`;
@@ -87,7 +92,7 @@ function buildDeck(deck) {
 	return wrap;
 }
 
-const labelText = input => (input.closest("label")?.textContent ?? "").trim().toLowerCase();
+const labelText = input => (input.labels[0]?.textContent ?? "").trim().toLowerCase();
 
 function groupsOf(form) {
 	const groups = new Map();
@@ -103,7 +108,7 @@ function groupsOf(form) {
 /** omp accepts one free-text answer for any radio/checkbox group of two or more options. */
 function addOtherOptions(form) {
 	for (const inputs of groupsOf(form)) {
-		if (inputs.length < 2 || inputs.some(input => labelText(input) === "other")) continue;
+		if (inputs.length < 2 || inputs.every(input => input.matches(":disabled")) || inputs.some(input => labelText(input) === "other")) continue;
 		const last = inputs[inputs.length - 1];
 		const label = document.createElement("label");
 		label.className = "other";
@@ -123,17 +128,19 @@ function addOtherOptions(form) {
 			text.setCustomValidity("");
 		});
 		label.append(toggle, " ", text);
-		(last.closest("label") ?? last).after(label);
+		const caption = last.labels[0];
+		(caption && (caption.contains(last) || last.nextElementSibling === caption) ? caption : last).after(label);
 	}
 }
 
 function collect(form) {
 	const data = {};
 	for (const inputs of groupsOf(form)) {
+		if (inputs.every(input => input.matches(":disabled"))) continue;
 		const { name, type } = inputs[0];
 		const chosen = [];
 		for (const input of inputs) {
-			if (!input.checked || input.disabled) continue;
+			if (!input.checked || input.matches(":disabled")) continue;
 			if (!isOther(input)) {
 				chosen.push(input.value);
 				continue;
@@ -151,18 +158,18 @@ function collect(form) {
 		if (type === "checkbox" && options >= 2) data[name] = [...new Set(chosen)];
 		else if (chosen.length) data[name] = chosen[0];
 	}
-	for (const select of form.querySelectorAll("select[name]")) {
-		const chosen = [...select.selectedOptions].filter(option => !option.disabled).map(option => option.value);
+	for (const select of form.querySelectorAll("select[name]:enabled")) {
+		const chosen = [...select.selectedOptions].filter(option => !option.matches(":disabled")).map(option => option.value);
 		if (select.multiple && select.options.length >= 2) data[select.name] = chosen;
 		else if (chosen.length && chosen[0] !== "") data[select.name] = chosen[0];
 	}
 	for (const field of form.querySelectorAll("textarea[name], input[name]")) {
-		if (field.disabled || ["radio", "checkbox", "hidden"].includes(field.type) || field.value === "") continue;
+		if (field.matches(":disabled") || ["radio", "checkbox", "hidden"].includes(field.type) || field.value === "") continue;
 		const numeric = field.type === "number" || field.type === "range";
 		data[field.name] = numeric && Number.isFinite(Number(field.value)) ? Number(field.value) : field.value;
 	}
 	for (const card of form.querySelectorAll(".deck-card")) {
-		const answer = card.querySelector("input:checked");
+		const answer = card.querySelector("input:checked:enabled");
 		if (answer) data[card.dataset.card] = answer.value === "yes";
 	}
 	return data;
@@ -176,7 +183,15 @@ export function buildAgentForm(html) {
 	const parsed = new DOMParser().parseFromString(html, "text/html");
 	const form = document.createElement("form");
 	form.className = "agent-form";
-	copyChildren(parsed.body, form, true);
+	// Preserve associations without exposing agent-supplied IDs to the rest of the window.
+	const controlIds = new Map();
+	for (const label of parsed.body.querySelectorAll("label[for]")) {
+		const control = label.control;
+		if (!control || !["input", "select", "textarea"].includes(control.localName)) continue;
+		if (!controlIds.has(control)) controlIds.set(control, `agent-field-${++groupSeq}`);
+		controlIds.set(label, controlIds.get(control));
+	}
+	copyChildren(parsed.body, form, controlIds);
 	addOtherOptions(form);
 	return {
 		form,

@@ -832,6 +832,7 @@ function subagentRow(sub, onPick) {
 		{
 			class: "sub-row",
 			type: "button",
+			"data-helper-id": sub.id,
 			title: sub.task ? `${sub.task}\n\nClick to see what it did.` : null,
 			onclick: () => onPick(sub),
 		},

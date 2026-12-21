@@ -28,6 +28,7 @@ const VIEW_KEY = "omp-ide.console-view";
 const DRAFT_KEY = "omp-ide:draft:";
 const HISTORY_KEY = "omp-ide:console-history";
 const MAX_HISTORY = 200;
+const MAX_HISTORY_CHARS = 512 * 1024;
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Matches the main process's limit; older entries drop off the end. */
@@ -39,12 +40,15 @@ const unfinished = new UnfinishedNotice($("console-unfinished"));
 /** Lines sent from the console, oldest first, for Up and Down; kept between launches. */
 const history = readHistory();
 let historyAt = history.length;
+let historyDraft = "";
 /** The agent whose conversation is on screen. */
 let shownId = null;
+let composerGeneration = 0;
 let attachments = [];
-let sending = false;
-/** The agent running a `!` command; Stop then cancels the command rather than the agent. */
-let shellAgentId = null;
+/** The prompt awaiting acknowledgment and whether its agent's draft has since changed. */
+let sending = null;
+/** Agents running a `!` command; Stop then cancels the command rather than the agent. */
+const shellAgents = new Set();
 /** Faded suggestions in the message box: the rest of a word, or the agent's guess at your next message. */
 let ghost = null;
 /** agent id → the suggested next message you turned down with Esc. */
@@ -70,19 +74,50 @@ function readHistory() {
 	}
 }
 
-function remember(line) {
-	if (history.at(-1) !== line) history.push(line);
-	if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+function resetHistory() {
 	historyAt = history.length;
-	localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+	historyDraft = "";
+}
+
+function remember(line) {
+	if (line.length > MAX_HISTORY_CHARS || history.at(-1) === line) return;
+	history.push(line);
+	let remaining = MAX_HISTORY_CHARS;
+	let first = history.length;
+	while (first > 0 && history.length - first < MAX_HISTORY && history[first - 1].length <= remaining) {
+		remaining -= history[--first].length;
+	}
+	if (first) history.splice(0, first);
+	// History shares storage with drafts and preferences. Never let it prevent sending.
+	while (true) {
+		try {
+			localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+			return;
+		} catch (err) {
+			if (err.name !== "QuotaExceededError" || !history.length) return;
+			history.shift();
+		}
+	}
 }
 
 /** Unsent text is kept per agent, across agent switches and app restarts. */
-const loadDraft = id => localStorage.getItem(DRAFT_KEY + id) ?? "";
+const unsavedDrafts = new Map();
+function loadDraft(id) {
+	if (sending?.id === id && !sending.edited) return "";
+	return unsavedDrafts.get(id) ?? localStorage.getItem(DRAFT_KEY + id) ?? "";
+}
+
 function saveDraft(id, text) {
 	if (!id) return;
-	if (text) localStorage.setItem(DRAFT_KEY + id, text);
-	else localStorage.removeItem(DRAFT_KEY + id);
+	if (sending?.id === id) sending.edited = true;
+	try {
+		if (text) localStorage.setItem(DRAFT_KEY + id, text);
+		else localStorage.removeItem(DRAFT_KEY + id);
+		unsavedDrafts.delete(id);
+	} catch (err) {
+		if (err.name !== "QuotaExceededError") throw err;
+		unsavedDrafts.set(id, text);
+	}
 }
 
 function renderEmpty() {
@@ -190,7 +225,7 @@ function renderEffort(agent) {
 
 /** Offers the open agent's guess at your next message while the box is empty and the agent waits. */
 function offerSuggestion(agent = selectedAgent()) {
-	const suggestion = agent?.status === "idle" && shellAgentId !== agent.id && dismissed.get(agent.id) !== agent.suggestion ? agent.suggestion : null;
+	const suggestion = agent?.status === "idle" && !shellAgents.has(agent.id) && dismissed.get(agent.id) !== agent.suggestion ? agent.suggestion : null;
 	ghost.offer(agent?.id ?? null, suggestion);
 }
 
@@ -216,7 +251,7 @@ function renderConsole(previous) {
 		previous.provider === agent.provider && previous.modelId === agent.modelId && previous.thinking === agent.thinking &&
 		previous.suggestion === agent.suggestion && sameData(previous.thinkingLevels, agent.thinkingLevels)) return;
 	renderTabs();
-	const shell = Boolean(agent) && shellAgentId === agent.id;
+	const shell = Boolean(agent) && shellAgents.has(agent.id);
 	$("term-input").disabled = !agent || shell;
 	for (const id of ["console-agent", "console-model", "console-new"]) $(id).hidden = !agent;
 	offerSuggestion(agent);
@@ -251,9 +286,11 @@ export function showConversation() {
 	const id = agent?.id ?? null;
 	if (id !== shownId) {
 		shownId = id;
+		composerGeneration++;
+		ghost.reset();
 		$("term-input").value = id ? loadDraft(id) : "";
 		setAttachments([]);
-		historyAt = history.length;
+		resetHistory();
 	}
 	requests.clear();
 	unseen = 0;
@@ -357,11 +394,13 @@ async function addImages(files) {
 		toast(`${modelName(agent)} can't look at images. Pick another model to attach one.`, "error");
 		return;
 	}
-	const next = [...attachments];
+	const generation = composerGeneration;
+	const added = [];
+	let overflow = false;
 	for (const file of files) {
 		if (!file.type.startsWith("image/")) continue;
-		if (next.length >= MAX_IMAGES) {
-			toast(`You can attach up to ${MAX_IMAGES} images.`, "error");
+		if (attachments.length + added.length >= MAX_IMAGES) {
+			overflow = true;
 			break;
 		}
 		if (file.size > MAX_IMAGE_BYTES) {
@@ -370,13 +409,18 @@ async function addImages(files) {
 		}
 		try {
 			const url = await readAsDataUrl(file);
-			if (state.selectedId !== agent.id) return;
-			next.push({ name: file.name, mimeType: file.type, data: url.slice(url.indexOf(",") + 1), url });
+			if (generation !== composerGeneration) return;
+			added.push({ name: file.name, mimeType: file.type, data: url.slice(url.indexOf(",") + 1), url });
 		} catch (err) {
+			if (generation !== composerGeneration) return;
 			fail(err);
 		}
 	}
-	setAttachments(next);
+	// Another paste or a removal may have changed the available space during the reads.
+	const remaining = MAX_IMAGES - attachments.length;
+	if (overflow || added.length > remaining) toast(`You can attach up to ${MAX_IMAGES} images.`, "error");
+	if (added.length > remaining) added.length = remaining;
+	if (added.length) setAttachments(attachments.concat(added));
 }
 
 /** Puts a file's path into the message box so the next message is about it. */
@@ -387,7 +431,7 @@ export function mentionFile(file) {
 	const input = $("term-input");
 	const mention = `\`${relativePath(file)}\``;
 	input.value = input.value && !/\s$/.test(input.value) ? `${input.value} ${mention} ` : `${input.value}${mention} `;
-	saveDraft(shownId, input.value);
+	input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────────
@@ -396,44 +440,60 @@ async function runShell(agent, line) {
 	const share = !line.startsWith("!!");
 	const command = line.slice(share ? 1 : 2).trim();
 	if (!command) return;
-	shellAgentId = agent.id;
+	shellAgents.add(agent.id);
 	renderConsole();
 	transcript.scrollToBottom();
 	try {
 		await call("agents.bash", { id: agent.id, command, share });
 	} catch (err) {
 		fail(err);
+	} finally {
+		shellAgents.delete(agent.id);
+		if (selectedAgent()?.id === agent.id) {
+			renderConsole();
+			focusConsole();
+		}
 	}
-	shellAgentId = null;
-	renderConsole();
-	if (selectedAgent()?.id === agent.id) focusConsole();
 }
 
 async function submit() {
 	const agent = selectedAgent();
 	const input = $("term-input");
-	const line = input.value.trim();
-	if (!agent || sending || shellAgentId === agent.id || (!line && !attachments.length)) return;
+	const draft = input.value;
+	const line = draft.trim();
+	if (!agent || sending || shellAgents.has(agent.id) || (!line && !attachments.length)) return;
+	const recalled = historyAt < history.length;
 	if (line) remember(line);
+	resetHistory();
+	ghost.reset();
 	input.value = "";
-	saveDraft(agent.id, "");
-	if (line.startsWith("!")) return runShell(agent, line);
-	const images = attachments.map(({ mimeType, data }) => ({ mimeType, data }));
-	sending = true;
+	if (line.startsWith("!")) {
+		saveDraft(agent.id, "");
+		return runShell(agent, line);
+	}
+	// Recalled lines aren't saved while browsing. Keep the submitted draft until acknowledgment.
+	if (recalled) saveDraft(agent.id, draft);
+	const sent = attachments;
+	const images = sent.map(({ mimeType, data }) => ({ mimeType, data }));
+	sending = { id: agent.id, edited: false };
 	try {
 		await call("agents.prompt", { id: agent.id, text: line ? contextLine(line) + line : "", images });
+		if (!sending.edited) saveDraft(agent.id, "");
 		if (selectedAgent()?.id === agent.id) {
-			setAttachments([]);
+			if (sent.length) setAttachments(attachments.filter(image => !sent.includes(image)));
 			transcript.scrollToBottom();
 		}
 	} catch (err) {
 		fail(err);
-		if (selectedAgent()?.id === agent.id && !input.value) {
-			input.value = line;
-			saveDraft(agent.id, line);
+		if (!sending.edited && shownId === agent.id) {
+			if (historyAt < history.length) historyDraft = draft;
+			else {
+				ghost.reset();
+				input.value = draft;
+			}
 		}
 	} finally {
-		sending = false;
+		sending = null;
 	}
 }
 
@@ -450,7 +510,7 @@ export async function startNewChat() {
 
 export function stopAgent() {
 	const agent = selectedAgent();
-	if (agent) call(shellAgentId === agent.id ? "agents.abortBash" : "agents.abort", { id: agent.id }).catch(fail);
+	if (agent) call(shellAgents.has(agent.id) ? "agents.abortBash" : "agents.abort", { id: agent.id }).catch(fail);
 }
 
 export function initConsole() {
@@ -463,6 +523,7 @@ export function initConsole() {
 		submit();
 	});
 	$("term-input").addEventListener("input", event => {
+		resetHistory();
 		saveDraft(shownId, event.target.value);
 		// Emptied again: the agent's guess comes back.
 		if (!event.target.value) offerSuggestion();
@@ -470,9 +531,9 @@ export function initConsole() {
 	$("term-input").addEventListener("keydown", event => {
 		if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 		event.preventDefault();
+		if (historyAt === history.length) historyDraft = event.target.value;
 		historyAt = Math.max(0, Math.min(history.length, historyAt + (event.key === "ArrowUp" ? -1 : 1)));
-		$("term-input").value = history[historyAt] ?? "";
-		saveDraft(shownId, $("term-input").value);
+		event.target.value = history[historyAt] ?? historyDraft;
 	});
 	$("term-input").addEventListener("paste", event => {
 		const images = [...event.clipboardData.files].filter(file => file.type.startsWith("image/"));

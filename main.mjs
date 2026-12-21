@@ -54,8 +54,8 @@ const TITLE_BAR_HEIGHT = 36; // matches --titlebar-height in the stylesheet
 const sendCommand = name => () => win?.webContents.send("omp:command", name);
 
 /** The parts of a theme the page cannot draw: native menus and the minimise/maximise/close buttons. */
-function applyAppearance({ dark, background, titleBar, symbol }) {
-	nativeTheme.themeSource = dark ? "dark" : "light";
+function applyAppearance({ system, dark, background, titleBar, symbol }) {
+	nativeTheme.themeSource = system ? "system" : dark ? "dark" : "light";
 	if (!win) return;
 	win.setBackgroundColor(background);
 	win.setTitleBarOverlay({ color: titleBar, symbolColor: symbol, height: overlayHeight() });
@@ -167,13 +167,13 @@ function explorerMenu({ root }) {
 }
 
 /** `appearance` is what the last theme saved; before any, the Basic theme matching Windows. */
-function createWindow(appearance) {
+function createWindow(appearance, quit) {
+	nativeTheme.themeSource = !appearance ? "system" : appearance.dark ? "dark" : "light";
 	const look =
 		appearance ??
 		(nativeTheme.shouldUseDarkColors
-			? { dark: true, background: "#17181a", titleBar: "#2a2b2f", symbol: "#e9e9e6" }
-			: { dark: false, background: "#f6f6f4", titleBar: "#efefec", symbol: "#1d1d1b" });
-	nativeTheme.themeSource = look.dark ? "dark" : "light";
+			? { background: "#17181a", titleBar: "#2a2b2f", symbol: "#e9e9e6" }
+			: { background: "#f6f6f4", titleBar: "#efefec", symbol: "#1d1d1b" });
 	win = new BrowserWindow({
 		width: 1440,
 		height: 900,
@@ -212,11 +212,14 @@ function createWindow(appearance) {
 		if (isExternal(url)) shell.openExternal(url);
 	});
 	// The page gets to ask about unsaved files first; it answers with the "window.close" call.
-	win.on("close", event => {
-		if (closeConfirmed || !pageReady) return;
+	const requestClose = event => {
+		if (closeConfirmed || !pageReady) return quit(event);
 		event.preventDefault();
 		win.webContents.send("omp:command", "request-close");
-	});
+	};
+	win.on("close", requestClose);
+	// Windows logoff skips the usual quit events. Flush what we can without vetoing logoff.
+	win.on("session-end", () => quit());
 	win.on("closed", () => {
 		win = null;
 	});
@@ -226,10 +229,14 @@ function createWindow(appearance) {
 async function start() {
 	protocol.handle("app", serveAsset);
 
+	const notices = [];
 	const backend = await createBackend({
 		ompBin: findOmp(),
 		dataDir: app.getPath("userData"),
-		emit: event => win?.webContents.send("omp:event", event),
+		emit(event) {
+			if (event.type === "notice" && !pageReady) notices.push(event);
+			else win?.webContents.send("omp:event", event);
+		},
 		desktop: {
 			async pickFolder(startAt) {
 				const result = await dialog.showOpenDialog(win, {
@@ -252,6 +259,8 @@ async function start() {
 		"window.zoom": ({ steps }) => zoomBy(Number(steps) || 0),
 		"window.ready": () => {
 			pageReady = true;
+			for (const event of notices) win.webContents.send("omp:event", event);
+			notices.length = 0;
 			return null;
 		},
 		"window.close": () => {
@@ -261,7 +270,28 @@ async function start() {
 		},
 	};
 
+	let shuttingDown = false;
+	let finished = false;
+	async function quit(event) {
+		if (finished) return;
+		event?.preventDefault();
+		if (shuttingDown) return;
+		shuttingDown = true;
+		closeConfirmed = true;
+		win?.hide();
+		try {
+			await backend.shutdown();
+		} catch (err) {
+			if (event) dialog.showErrorBox("omp IDE could not save changes", err.message);
+			else console.error(err);
+		} finally {
+			finished = true;
+			app.quit();
+		}
+	}
+
 	ipcMain.handle("omp:call", async (event, name, args) => {
+		if (shuttingDown) return { ok: false, error: "omp IDE is closing." };
 		try {
 			if (!event.senderFrame?.url.startsWith(`${ORIGIN}/`)) throw new Error("Forbidden.");
 			if (!Object.hasOwn(handlers, name)) throw new Error(`Unknown call: ${name}`);
@@ -272,13 +302,10 @@ async function start() {
 		}
 	});
 
+	app.on("will-quit", quit);
+	app.on("window-all-closed", () => app.quit());
 	buildMenu();
-	createWindow(backend.appearance());
-
-	app.on("window-all-closed", async () => {
-		await backend.shutdown();
-		app.quit();
-	});
+	createWindow(backend.appearance(), quit);
 }
 
 if (!app.requestSingleInstanceLock()) {

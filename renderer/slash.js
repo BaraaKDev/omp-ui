@@ -163,7 +163,9 @@ class SlashMenu {
 	}
 
 	close() {
+		if (!this.open) return;
 		this.#el.hidden = true;
+		this.#el.replaceChildren();
 		this.#items = [];
 	}
 

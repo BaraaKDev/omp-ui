@@ -258,6 +258,6 @@ html[data-theme="feudal-japan"] {
 	.toast.error { background: #2a0d14; color: var(--danger); border-color: var(--danger); }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::after, .dot { animation: none; }
+		.editor-empty::before, .start::after, .dot:is(.starting, .working, .attention) { animation: none; }
 	}
 }

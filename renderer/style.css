@@ -124,7 +124,8 @@ select { width: auto; cursor: pointer; }
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	justify-content: safe center;
+	overflow-y: auto;
 	gap: 20px;
 	text-align: center;
 }
@@ -383,6 +384,7 @@ select { width: auto; cursor: pointer; }
 .dot.idle { background: var(--ok); }
 .dot.starting, .dot.working { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 .dot.attention { background: var(--warn); }
+@media (prefers-reduced-motion: reduce) { .dot:is(.starting, .working) { animation: none; } }
 .dot.error { background: var(--danger); }
 @keyframes pulse { 50% { opacity: 0.3; } }
 

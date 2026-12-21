@@ -83,6 +83,12 @@ const helperRows = new LiveHelperGroups(helperBox, openHelper);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let expandedId = null;
 
+function clearHelperBox() {
+	expandedId = null;
+	helperBox.remove();
+	helperRows.render(null);
+}
+
 function renderHelperBox(agent) {
 	helperRows.render(agent);
 	const subs = agent.subagents;
@@ -115,11 +121,11 @@ function agentCard(agent, usage = usageText(agent)) {
 			helperBox.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
 		}
 		expandedId = id;
-	} else if (expandedId === id) expandedId = null;
+	} else if (expandedId === id) clearHelperBox();
 	return h(
 		"div",
 		{
-			class: `agent-card${selected ? " selected" : ""}${expanded ? " expanded" : ""}`,
+			class: `agent-card${selected ? " selected" : ""}`,
 			role: "option",
 			"aria-selected": String(selected),
 			tabindex: "0",
@@ -171,18 +177,33 @@ function renderTitle() {
 	setTitle(`${waiting ? `(${waiting}) ` : ""}${state.workspace.name}`);
 }
 
+function restoreCardFocus(card, focused) {
+	if (!card || focused === document.activeElement) return;
+	const { helperId } = focused.dataset;
+	let target;
+	if (helperId != null) target = card.querySelector(`[data-helper-id="${CSS.escape(helperId)}"]`);
+	else if (focused.matches(".agent-card-settings")) target = card.querySelector(".agent-card-settings");
+	(target ?? card).focus({ preventScroll: true });
+}
+
 /** Progress normally affects just one card, and often none of its displayed values. */
 function updateCard(before, agent) {
 	if (!before) return renderList();
 	if ((before.status === "attention") !== (agent.status === "attention")) renderTitle();
-	// Helper progress changes only the open card's list, which updates in place.
-	if (isExpanded(agent)) renderHelperBox(agent);
+	const focused = document.activeElement;
 	const usage = usageText(agent);
 	if (
 		before.status === agent.status && before.error === agent.error && before.name === agent.name &&
 		before.provider === agent.provider && before.modelId === agent.modelId && before.thinking === agent.thinking &&
 		usageText(before) === usage
-	) return;
+	) {
+		// Only the visible expanded card needs helper progress between card updates.
+		if (expandedId === agent.id) {
+			renderHelperBox(agent);
+			restoreCardFocus(helperBox.parentElement, focused);
+		}
+		return;
+	}
 	const query = $("agent-search").value.trim().toLowerCase();
 	if (query) {
 		const visible = searchText(agent).includes(query);
@@ -190,20 +211,21 @@ function updateCard(before, agent) {
 		if (!visible) return;
 	}
 	const old = $("agent-list").querySelector(`[data-id="${CSS.escape(agent.id)}"]`);
-	const focused = old.contains(document.activeElement);
-	const settings = document.activeElement === old.querySelector(".agent-card-settings");
+	const hadFocus = old.contains(focused);
 	const card = agentCard(agent, usage);
 	old.replaceWith(card);
-	if (focused) (settings ? card.querySelector(".agent-card-settings") : card).focus({ preventScroll: true });
+	if (hadFocus) restoreCardFocus(card, focused);
 }
 
 function renderList() {
 	const query = $("agent-search").value.trim();
 	const lower = query.toLowerCase();
 	const agents = ordered().filter(agent => !query || searchText(agent).includes(lower));
-	const focused = document.activeElement?.closest(".agent-card")?.dataset.id;
+	const focused = document.activeElement;
+	const id = focused.closest(".agent-card")?.dataset.id;
 	$("agent-list").replaceChildren(...agents.map(agent => agentCard(agent)));
-	if (focused) $("agent-list").querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+	if (expandedId && !helperBox.isConnected) clearHelperBox();
+	if (id) restoreCardFocus($("agent-list").querySelector(`[data-id="${CSS.escape(id)}"]`), focused);
 	$("agent-none").hidden = !query || agents.length > 0;
 	$("agent-none").textContent = `No agent matches “${query}”.`;
 	const note = $("no-models");
@@ -238,8 +260,8 @@ export function showSession() {
 	if (state.workspace) {
 		const remembered = localStorage.getItem(SELECTED_KEY + pathKey(state.workspace.root));
 		state.selectedId = state.agents.has(remembered) ? remembered : (ordered()[0]?.id ?? null);
-		renderList();
 	}
+	renderList();
 	showConversation();
 }
 

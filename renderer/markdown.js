@@ -1,5 +1,5 @@
-// Small Markdown-to-HTML renderer for model replies. All source text is HTML-escaped before any
-// markup is added, and links are limited to http(s)/mailto, so the result is safe for innerHTML.
+// Small Markdown-to-HTML renderer for model replies. Escape source text and link attributes
+// separately, and limit links to http(s)/mailto so the result is safe for innerHTML.
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = text => text.replace(/[&<>"']/g, char => ESCAPES[char]);
@@ -15,20 +15,24 @@ const SAFE_URL = /^(https?:\/\/|mailto:)/i;
 function inline(source) {
 	const stash = [];
 	const keep = html => `\u0000${stash.push(html) - 1}\u0000`;
-	const link = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+	const expand = text => text.replace(/\u0000(\d+)\u0000/g, (_, index) => stash[index]);
+	const link = (url, label = url) => keep(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${expand(escapeHtml(label))}</a>`);
 
-	let text = source.replace(/(`+)(.+?)\1(?!`)/g, (_, _ticks, code) => keep(`<code>${escapeHtml(code.trim())}</code>`));
-	text = escapeHtml(text)
-		.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (match, label, url) => (SAFE_URL.test(url) ? keep(link(url, label)) : match))
-		.replace(/(?<![\w"=/])https?:\/\/[^\s<]*[^\s<.,;:!?)\]}*_]/g, url => keep(link(url, url)))
+	// A label may contain stashed code. A destination must never consume a stash marker.
+	// NUL delimits stash markers, so source text may not contain its own.
+	const sourceText = source
+		.replaceAll("\u0000", "")
+		.replace(/(`+)(.+?)\1(?!`)/g, (_, _ticks, code) => keep(`<code>${escapeHtml(code.trim())}</code>`))
+		.replace(/\[([^\]\n]+)\]\(([^)\s\u0000]+)\)/g, (match, label, url) => (SAFE_URL.test(url) ? link(url, label) : match))
+		.replace(/<((?:https?:\/\/|mailto:)[^\s<>\u0000]+)>/gi, (_, url) => link(url))
+		.replace(/(?<![\w"=/])https?:\/\/[^\s<>\u0000]*[^\s<>\u0000.,;:!?)\]}*_]/gi, url => link(url));
+	const text = escapeHtml(sourceText)
 		.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "<strong>$1</strong>")
 		.replace(/(?<![\w_])__(?=\S)(.+?)(?<=\S)__(?![\w_])/g, "<strong>$1</strong>")
 		.replace(/(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?!\*)/g, "<em>$1</em>")
 		.replace(/(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])/g, "<em>$1</em>")
 		.replace(/~~(?=\S)(.+?)(?<=\S)~~/g, "<del>$1</del>");
-	// Two passes: a stashed link label can itself contain a stashed code span.
-	for (let pass = 0; pass < 2 && text.includes("\u0000"); pass++) text = text.replace(/\u0000(\d+)\u0000/g, (_, index) => stash[index]);
-	return text;
+	return expand(text);
 }
 
 function codeBlock(code, language) {
@@ -58,7 +62,7 @@ const startsBlock = (lines, at) =>
 /** Longest word a table cell keeps whole; it sets how narrow the cell's column may get. */
 const CELL_WORD_MAX = 24;
 /** One character of cell text as it appears in the HTML: an entity or a plain character. */
-const HTML_CHAR = /&#?\w+;|[^&]/g;
+const HTML_CHAR = /&#?\w+;|[^&]/gu;
 
 /**
  * A table's columns are never narrower than the longest word in them, so a single long word (a

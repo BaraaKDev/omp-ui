@@ -225,6 +225,6 @@ html[data-theme="cyberpunk"] {
 	.toast.error { background: #1a0510; color: var(--danger); border-color: var(--danger); box-shadow: 0 0 20px #ff386044; }
 
 	@media (prefers-reduced-motion: reduce) {
-		.app-name, .start h1, .dot { animation: none; }
+		.app-name, .start h1, .dot:is(.starting, .working, .attention) { animation: none; }
 	}
 }

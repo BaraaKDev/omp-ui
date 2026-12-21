@@ -110,12 +110,16 @@ export function toast(message, kind = "") {
 
 export const fail = err => toast(err.message, "error");
 
+let activeQuestion = null;
+
 /**
  * Confirmation (resolves true/false) or, with `input`, a one-line prompt (resolves the text or
  * null). `input` is `{ value?, placeholder? }`.
  */
-export function ask({ title, message = "", okLabel = "OK", danger = false, input = null }) {
-	return new Promise(resolve => {
+export async function ask({ title, message = "", okLabel = "OK", danger = false, input = null }) {
+	// Only one request can own the shared dialog and its close result at a time.
+	while (activeQuestion) await activeQuestion;
+	activeQuestion = new Promise(resolve => {
 		const dialog = $("dlg-confirm");
 		$("c-title").textContent = title;
 		$("c-message").textContent = message;
@@ -135,6 +139,11 @@ export function ask({ title, message = "", okLabel = "OK", danger = false, input
 		dialog.showModal();
 		if (input) $("c-input").select();
 	});
+	try {
+		return await activeQuestion;
+	} finally {
+		activeQuestion = null;
+	}
 }
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -152,7 +161,11 @@ export const pathKey = file => (windowsPaths() ? file.toLowerCase() : file);
 
 export const baseName = file => file.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || file;
 
-export const dirName = file => file.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
+export function dirName(file) {
+	const root = file.match(/^(?:[A-Za-z]:|\\\\[^\\]+\\[^\\]+)?[\\/]/)?.[0] ?? "";
+	const parent = file.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
+	return parent.length < root.length ? root : parent;
+}
 
 /** Path shown to people and agents: relative to the open folder, with forward slashes. */
 export function relativePath(file) {

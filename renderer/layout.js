@@ -12,6 +12,8 @@ const layout = {
 	...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}"),
 };
 
+let agentVisibilityChanged;
+
 function apply() {
 	const ide = $("ide");
 	for (const pane of Object.keys(LIMITS)) {
@@ -25,6 +27,7 @@ export function togglePane(pane, show = layout.hidden[pane]) {
 	if (layout.hidden[pane] === !show) return show;
 	layout.hidden[pane] = !show;
 	apply();
+	if (pane === "agent") agentVisibilityChanged(show);
 	localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
 	return show;
 }
@@ -55,9 +58,11 @@ function startDrag(splitter, down) {
 	splitter.addEventListener("lostpointercapture", stop, { once: true });
 }
 
-export function initLayout() {
+export function initLayout(onAgentVisibilityChange) {
+	agentVisibilityChanged = onAgentVisibilityChange;
 	for (const splitter of document.querySelectorAll(".splitter")) {
 		splitter.addEventListener("pointerdown", event => startDrag(splitter, event));
 	}
 	apply();
+	agentVisibilityChanged(!layout.hidden.agent);
 }

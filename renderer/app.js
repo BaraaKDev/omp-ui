@@ -1,10 +1,10 @@
 // Window entry point: wires the panes together, switches folders, and runs menu commands.
 import { anyAgentBusy, initAgents, onAgentEvent, openAgentDialog, refreshModels, showSession } from "/agents.js";
-import { closeActive, closeAllTabs, dirtyCount, handleFsChange as refreshEditor, initEditor, saveActive } from "/editor.js";
+import { closeActive, closeAllTabs, dirtyCount, handleFsChange as refreshEditor, initEditor, saveActive, setEditorReadOnly } from "/editor.js";
 import { handleFsChange as refreshExplorer, initExplorer, showWorkspace } from "/explorer.js";
 import { initLayout, togglePane } from "/layout.js";
 import { focusConsole, initConsole, mentionFile, onConsoleEvent, startNewChat, stopAgent } from "/console.js";
-import { initHelpers } from "/helpers.js";
+import { initHelpers, setAgentPaneVisible } from "/helpers.js";
 import { resetCommands, setCommands } from "/slash.js";
 import { initThemes, openThemePicker } from "/themes.js";
 import { $, ask, baseName, call, fail, h, plural, setModels, setTitle, state, toast } from "/ui.js";
@@ -70,18 +70,23 @@ async function confirmLosingEdits(action) {
 	});
 }
 
+let switching = false;
+
 /** `open` asks the main process for another folder and resolves its session (null: cancelled). */
 async function switchFolder(open) {
-	if (!(await confirmLosingEdits("Switch folder"))) return;
-	if (anyAgentBusy()) {
-		const stop = await ask({
-			title: "Stop the agents in this folder?",
-			message: "Agents are still working here. Opening another folder stops them. Their conversations are kept.",
-			okLabel: "Stop them and switch",
-		});
-		if (!stop) return;
-	}
+	if (switching) return;
+	switching = true;
+	setEditorReadOnly(true);
 	try {
+		if (!(await confirmLosingEdits("Switch folder"))) return;
+		if (anyAgentBusy()) {
+			const stop = await ask({
+				title: "Stop the agents in this folder?",
+				message: "Agents are still working here. Opening another folder stops them. Their conversations are kept.",
+				okLabel: "Stop them and switch",
+			});
+			if (!stop) return;
+		}
 		const session = await open();
 		if (session) applySession(session);
 	} catch (err) {
@@ -89,6 +94,9 @@ async function switchFolder(open) {
 		// A folder that no longer exists was dropped from the recent list.
 		state.recent = (await call("session")).recent;
 		renderRecent();
+	} finally {
+		setEditorReadOnly(false);
+		switching = false;
 	}
 }
 
@@ -154,7 +162,7 @@ document.addEventListener(
 );
 
 try {
-	initLayout();
+	initLayout(setAgentPaneVisible);
 	initAgents();
 	initConsole();
 	initHelpers();
@@ -165,6 +173,8 @@ try {
 		if (event.type === "fs") {
 			refreshExplorer(event.paths);
 			refreshEditor(event.paths);
+		} else if (event.type === "notice") {
+			toast(event.message, event.kind);
 		} else if (event.type === "commands") {
 			setCommands(event.agentId, event.commands);
 		} else {

@@ -1,6 +1,6 @@
 // The file tree of the open folder. Folders load when first expanded and refresh when the main
 // process reports changes on disk.
-import { activeFile, fileDeleted, fileRenamed, onActiveFileChange, openFile } from "/editor.js";
+import { activeFile, drainSaves, fileDeleted, onActiveFileChange, openFile, renamePath } from "/editor.js";
 import { $, ask, baseName, call, dirName, fail, h, pathKey, relativePath, state } from "/ui.js";
 
 /** Loaded folders: `pathKey(dir)` → `{ dir, entries }`. */
@@ -8,14 +8,38 @@ const loaded = new Map();
 const expanded = new Set();
 const visible = new Map();
 
+function evict(key) {
+	const folder = loaded.get(key);
+	loaded.delete(key);
+	expanded.delete(key);
+	if (!folder) return;
+	for (const entry of folder.entries) if (entry.dir) evict(pathKey(entry.path));
+}
+
 async function load(dir) {
+	const key = pathKey(dir);
+	// Clearing the workspace, evicting a subtree or starting another load invalidates this slot.
+	const folder = { dir, entries: loaded.get(key)?.entries ?? [] };
+	loaded.set(key, folder);
+	let entries;
 	try {
-		loaded.set(pathKey(dir), { dir, entries: await call("fs.list", { dir }) });
+		entries = await call("fs.list", { dir });
 	} catch {
-		// Deleted or unreadable: it disappears from its parent's listing on the next refresh.
-		loaded.delete(pathKey(dir));
-		expanded.delete(pathKey(dir));
+		if (loaded.get(key) === folder) evict(key);
+		return;
 	}
+	if (loaded.get(key) !== folder) return;
+	const removed = new Set();
+	for (const entry of folder.entries) {
+		if (!entry.dir) continue;
+		const child = pathKey(entry.path);
+		if (loaded.has(child)) removed.add(child);
+	}
+	if (removed.size) {
+		for (const entry of entries) if (entry.dir) removed.delete(pathKey(entry.path));
+		for (const child of removed) evict(child);
+	}
+	folder.entries = entries;
 }
 
 function rows(key, depth, out) {
@@ -51,7 +75,7 @@ function render() {
 	$("workspace-name").textContent = state.workspace?.name ?? "";
 	$("workspace-name").title = root ?? "";
 	visible.clear();
-	if (!root) return $("tree").replaceChildren();
+	if (!root || !loaded.has(pathKey(root))) return $("tree").replaceChildren();
 	const list = document.createDocumentFragment();
 	rows(pathKey(root), 0, list);
 	if (!list.childElementCount) list.append(h("p", { class: "tree-empty", text: "This folder is empty." }));
@@ -77,54 +101,62 @@ async function reveal(dir) {
 }
 
 async function create(dir, kind) {
+	const { workspace } = state;
 	const name = await ask({
 		title: kind === "folder" ? "New folder" : "New file",
 		message: `Inside ${relativePath(dir) === "." ? state.workspace.name : relativePath(dir)}`,
 		okLabel: "Create",
 		input: { placeholder: kind === "folder" ? "Folder name" : "File name, for example notes.md" },
 	});
-	if (!name) return;
+	if (!name || workspace !== state.workspace) return;
 	try {
 		const created = await call("fs.create", { dir, name, kind });
+		if (workspace !== state.workspace) return;
 		await reveal(dir);
-		if (kind === "file") openFile(created.path);
+		if (kind === "file" && workspace === state.workspace) openFile(created.path);
 	} catch (err) {
-		fail(err);
+		if (workspace === state.workspace) fail(err);
 	}
 }
 
 async function renameEntry(file) {
+	const { workspace } = state;
 	const name = await ask({ title: `Rename ${baseName(file)}`, okLabel: "Rename", input: { value: baseName(file) } });
-	if (!name || name === baseName(file)) return;
+	if (!name || name === baseName(file) || workspace !== state.workspace) return;
 	try {
-		const renamed = await call("fs.rename", { path: file, name });
-		fileRenamed(file, renamed.path);
+		if (!(await renamePath(file, name)) || workspace !== state.workspace) return;
+		evict(pathKey(file));
 		await reveal(dirName(file));
 	} catch (err) {
-		fail(err);
+		if (workspace === state.workspace) fail(err);
 	}
 }
 
 async function deleteEntry(file) {
+	const { workspace } = state;
 	const confirmed = await ask({
 		title: `Delete ${baseName(file)}?`,
 		message: "It goes to the Recycle Bin, so you can get it back from there.",
 		okLabel: "Delete",
 		danger: true,
 	});
-	if (!confirmed) return;
+	if (!confirmed || workspace !== state.workspace) return;
 	try {
+		if (!(await drainSaves(file)) || workspace !== state.workspace) return;
 		await call("fs.trash", { path: file });
+		if (workspace !== state.workspace) return;
+		evict(pathKey(file));
 		fileDeleted(file);
 		await reveal(dirName(file));
 	} catch (err) {
-		fail(err);
+		if (workspace === state.workspace) fail(err);
 	}
 }
 
 async function contextMenu(file, isDir, mention) {
-	const root = state.workspace.root;
-	const action = await call("menu.explorer", { root: pathKey(file) === pathKey(root) });
+	const { workspace } = state;
+	const action = await call("menu.explorer", { root: pathKey(file) === pathKey(workspace.root) });
+	if (workspace !== state.workspace) return;
 	const dir = isDir ? file : dirName(file);
 	if (action === "new-file") create(dir, "file");
 	else if (action === "new-folder") create(dir, "folder");
@@ -147,8 +179,8 @@ export async function handleFsChange(paths) {
 export async function showWorkspace() {
 	loaded.clear();
 	expanded.clear();
+	render();
 	if (state.workspace) await reveal(state.workspace.root);
-	else render();
 }
 
 /** @param mention called with a path when the user picks "Mention in Chat" */

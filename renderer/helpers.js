@@ -20,11 +20,8 @@ import {
 import { $, call, h, paneTabs, sameData, selectedAgent, state } from "/ui.js";
 
 const REFRESH_MS = 2000;
-const tabs = paneTabs("agent-pane", "omp-ide.agent-view", renderView);
-const panel = new SubagentPanel($("console-subagents"), (startedAt, id) => {
-	togglePane("agent", true);
-	openHelper(startedAt, id);
-});
+const tabs = paneTabs("agent-pane", "omp-ide.agent-view", () => renderView());
+const panel = new SubagentPanel($("console-subagents"), openHelper);
 /** Completed runs with helpers, newest first, indexed by start time. */
 const history = new Map();
 let historyDirty = false;
@@ -33,6 +30,12 @@ const live = h("section", { class: "helper-run live" });
 const liveGroups = new LiveHelperGroups(live, openHelper);
 let open = null;
 let refreshTimer = 0;
+let paneVisible;
+
+export function setAgentPaneVisible(visible) {
+	paneVisible = visible;
+	renderView(visible);
+}
 
 export function showAgentView(next) {
 	tabs.show(next);
@@ -95,8 +98,8 @@ export function renderHelpers() {
 	renderView();
 }
 
-function renderView() {
-	if (tabs.view !== "helpers") {
+function renderView(refreshNow = false) {
+	if (!paneVisible || tabs.view !== "helpers") {
 		clearTimeout(refreshTimer);
 		refreshTimer = 0;
 		return;
@@ -111,7 +114,8 @@ function renderView() {
 	$("helpers-empty").hidden = true;
 	renderTitle(open.sub);
 	if (!open.loading && !refreshTimer && (open.sub.status === "running" || open.refreshAfterFinish)) {
-		refreshTimer = setTimeout(loadTranscript, REFRESH_MS);
+		if (refreshNow) loadTranscript();
+		else refreshTimer = setTimeout(loadTranscript, REFRESH_MS);
 	}
 }
 
@@ -122,6 +126,7 @@ export function openHelper(runStartedAt, id) {
 	open = { runStartedAt, id, shown: new Map(), loading: true };
 	$("helper-transcript").replaceChildren();
 	$("helper-note").hidden = true;
+	togglePane("agent", true);
 	showAgentView("helpers");
 	loadTranscript();
 }

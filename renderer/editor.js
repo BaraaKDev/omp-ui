@@ -1,14 +1,17 @@
 // The code editor: Monaco with one tab per open file. Files are read and saved through the main
 // process, and follow changes made on disk (usually by an agent).
-import { $, ask, baseName, call, fail, h, pathKey, relativePath, toast } from "/ui.js";
+import { $, ask, baseName, call, fail, h, pathKey, relativePath, state, toast } from "/ui.js";
 
 let monaco;
 let editor;
 /**
- * `{ path, name, model, bom, diskText, savedVersion, viewState, disk, dirtyShown }`.
- * `diskText` is the file's text as last seen on disk; `disk` is null, "changed" or "deleted".
+ * `{ path, name, model, bom, diskText, savedText, savedVersion, viewState, disk, noticeHidden, read, dirtyShown }`.
+ * `diskText` is the last readable text on disk; `disk` is null, "changed", "deleted" or "unavailable".
  */
 const tabs = [];
+const opening = new Set();
+const saves = new Map();
+let renaming = null;
 let active = null;
 const activeListeners = new Set();
 
@@ -22,6 +25,7 @@ function findTab(file) {
 export const onActiveFileChange = listener => activeListeners.add(listener);
 export const activeFile = () => active?.path ?? null;
 export const dirtyCount = () => tabs.filter(isDirty).length;
+export const setEditorReadOnly = readOnly => editor?.updateOptions({ readOnly });
 
 /** What the user is looking at, for the agent: `{ path, startLine, endLine, hasSelection }`. */
 export function editorContext() {
@@ -77,15 +81,15 @@ function renderStatus() {
 }
 
 function renderNotice() {
-	const state = active?.disk;
+	const state = !active?.noticeHidden && active?.disk;
 	$("editor-notice").hidden = !state;
 	if (!state) return;
-	const deleted = state === "deleted";
-	$("notice-text").textContent = deleted
-		? `${active.name} was deleted or moved. Saving puts it back.`
-		: `${active.name} was changed on disk while you were editing it.`;
-	$("notice-primary").textContent = deleted ? "Close tab" : "Load the new version";
-	$("notice-secondary").textContent = deleted ? "Keep editing" : "Keep my version";
+	const changed = state === "changed";
+	if (changed) $("notice-text").textContent = `${active.name} was changed on disk while you were editing it.`;
+	else if (state === "deleted") $("notice-text").textContent = `${active.name} was deleted or moved. Saving puts it back.`;
+	else $("notice-text").textContent = `${active.name} changed on disk and can no longer be shown here. Saving will replace it.`;
+	$("notice-primary").textContent = changed ? "Load the new version" : "Close tab";
+	$("notice-secondary").textContent = changed ? "Keep my version" : "Keep editing";
 }
 
 function render() {
@@ -122,9 +126,12 @@ function addTab(file) {
 		model,
 		bom: file.bom,
 		diskText: file.text,
+		savedText: file.text,
 		savedVersion: model.getAlternativeVersionId(),
 		viewState: null,
 		disk: null,
+		noticeHidden: false,
+		read: null,
 		dirtyShown: false,
 	};
 	watchEdits(tab);
@@ -161,13 +168,21 @@ async function closeTab(tab) {
 export async function openFile(file, line) {
 	let tab = findTab(file);
 	if (!tab) {
-		let loaded;
+		const request = { workspace: state.workspace, path: file };
+		opening.add(request);
+		let loaded, error;
 		try {
 			loaded = await call("fs.read", { path: file });
 		} catch (err) {
-			fail(err);
-			return;
+			error = err;
 		}
+		// A rename can finish before the read or while we're waiting for its result.
+		while (renaming) await renaming;
+		opening.delete(request);
+		if (request.workspace !== state.workspace || !request.path) return;
+		if (request.path !== file) return openFile(request.path, line);
+		if (error) return fail(error);
+		if (loaded.missing) return toast(`${baseName(file)} was deleted or moved.`);
 		if (loaded.binary) return toast(`${baseName(file)} is not a text file, so it can't be shown here.`);
 		if (loaded.tooLarge) return toast(`${baseName(file)} is larger than 5 MB, which is too big to open here.`);
 		tab = findTab(loaded.path) ?? addTab(loaded); // a second click may have opened it meanwhile
@@ -184,16 +199,52 @@ export async function openFile(file, line) {
 export async function saveActive() {
 	const tab = active;
 	if (!tab) return;
-	const version = tab.model.getAlternativeVersionId();
-	const text = tab.model.getValue();
-	try {
-		await call("fs.write", { path: tab.path, text, bom: tab.bom });
-	} catch (err) {
-		fail(err);
-		return;
+	const { workspace } = state;
+	// Snapshot at Save, but use the new path if a rename is already in flight.
+	const { model, bom } = tab;
+	const version = model.getAlternativeVersionId();
+	const text = model.getValue();
+	while (renaming) await renaming;
+	if (workspace !== state.workspace) return;
+	const { path } = tab;
+	const key = pathKey(path);
+	const previous = saves.get(key);
+	async function write() {
+		if (previous) await previous;
+		if (workspace !== state.workspace) return;
+		const replacing = tab.disk === "unavailable";
+		if (replacing) {
+			const replace = await ask({
+				title: `Replace ${tab.name}?`,
+				message: "The file on disk can no longer be shown here. Saving will replace it with the text in this tab.",
+				okLabel: "Replace file",
+				danger: true,
+			});
+			if (!replace || workspace !== state.workspace) return;
+		}
+		const read = tab.read;
+		try {
+			await call("fs.write", { path, text, bom });
+		} catch (err) {
+			if (workspace === state.workspace) fail(err);
+			return;
+		}
+		if (tab.model.isDisposed()) return;
+		// A renamed model has its own version sequence.
+		const savedVersion = model === tab.model ? version : tab.model.getValue() === text ? tab.model.getAlternativeVersionId() : -1;
+		Object.assign(tab, { savedVersion, savedText: text, diskText: text });
+		// A replacement detected during this write still needs approval for the next save.
+		if (replacing || tab.disk !== "unavailable") tab.disk = null;
+		if (tab.read === read) tab.read = null;
+		render();
 	}
-	Object.assign(tab, { savedVersion: version, diskText: text, disk: null });
-	render();
+	const save = write();
+	saves.set(key, save);
+	try {
+		await save;
+	} finally {
+		if (saves.get(key) === save) saves.delete(key);
+	}
 }
 
 export function closeActive() {
@@ -215,7 +266,45 @@ function loadFromDisk(tab, text) {
 	const view = tab === active ? editor.saveViewState() : null;
 	tab.model.pushEditOperations([], [{ range: tab.model.getFullModelRange(), text }], () => null);
 	if (view) editor.restoreViewState(view);
-	Object.assign(tab, { savedVersion: tab.model.getAlternativeVersionId(), diskText: text, disk: null });
+	Object.assign(tab, { savedVersion: tab.model.getAlternativeVersionId(), savedText: text, diskText: text, disk: null });
+}
+
+/** Reload only if this read still belongs to the tab and hasn't been superseded. */
+async function refreshTab(tab, force = false) {
+	const { model } = tab;
+	// A watcher can supersede the request, but not the user's choice to reload.
+	const read = { force: force || tab.read?.force };
+	tab.read = read;
+	let file;
+	try {
+		file = await call("fs.read", { path: tab.path });
+	} catch (err) {
+		if (read.force && !model.isDisposed() && tab.read === read) fail(err);
+	}
+	if (model.isDisposed() || tab.read !== read) return false;
+	tab.read = null;
+	if (!file || file.missing || file.binary || file.tooLarge) {
+		const disk = file?.missing ? "deleted" : "unavailable";
+		if (disk === tab.disk) return false;
+		tab.disk = disk;
+		tab.noticeHidden = false;
+		return tab === active;
+	}
+	tab.bom = file.bom;
+	// A readable file returning after an interruption may still conflict with the buffer.
+	if (!read.force && file.text === tab.diskText && tab.disk !== "deleted" && tab.disk !== "unavailable") return false;
+	tab.diskText = file.text;
+	tab.noticeHidden = false;
+	if (file.text === model.getValue()) {
+		tab.savedVersion = model.getAlternativeVersionId();
+		tab.savedText = file.text;
+		tab.disk = null;
+	} else if (!read.force && isDirty(tab)) {
+		tab.disk = file.text === tab.savedText ? null : "changed";
+	} else {
+		loadFromDisk(tab, file.text);
+	}
+	return true;
 }
 
 /** `paths` are the files that changed on disk, or null when too many changed to list. */
@@ -224,59 +313,106 @@ export async function handleFsChange(paths) {
 	const changed = paths && new Set(paths.map(pathKey));
 	let refresh = false;
 	for (const tab of [...tabs]) {
-		if (changed && !changed.has(pathKey(tab.path))) continue;
-		let file;
-		try {
-			file = await call("fs.read", { path: tab.path });
-		} catch {
-			tab.disk = "deleted";
-			if (tab === active) refresh = true;
-			continue;
-		}
-		if (!tabs.includes(tab) || file.text === undefined) continue;
-		if (tab.disk === "deleted") {
-			tab.disk = null;
-			if (tab === active) refresh = true;
-		}
-		// Our own save also raises a change event; only text we have not seen yet is news.
-		if (file.text === tab.diskText) continue;
-		refresh = true;
-		tab.diskText = file.text;
-		if (file.text === tab.model.getValue()) {
-			tab.savedVersion = tab.model.getAlternativeVersionId();
-			tab.disk = null;
-		} else if (isDirty(tab)) {
-			tab.disk = "changed";
-		} else {
-			loadFromDisk(tab, file.text);
-		}
+		if (tab.model.isDisposed() || (changed && !changed.has(pathKey(tab.path)))) continue;
+		if (await refreshTab(tab)) refresh = true;
 	}
 	if (refresh) render();
 }
 
-/** The explorer renamed a file: its tab follows, with its text and unsaved state intact. */
-export function fileRenamed(from, to) {
-	const tab = findTab(from);
-	if (!tab) return;
-	const dirty = isDirty(tab);
-	const model = monaco.editor.createModel(tab.model.getValue(), undefined, monaco.Uri.file(to));
-	const old = tab.model;
-	Object.assign(tab, { path: to, name: baseName(to), model, savedVersion: dirty ? -1 : model.getAlternativeVersionId(), viewState: null, disk: null });
-	watchEdits(tab);
-	if (tab === active) {
-		editor.setModel(model);
-		for (const listener of activeListeners) listener(to);
+function within(key, prefix) {
+	return key === prefix || key.startsWith(`${prefix}\\`) || key.startsWith(`${prefix}/`);
+}
+
+function affectedTabs(target) {
+	const prefix = pathKey(target);
+	return tabs.filter(tab => within(pathKey(tab.path), prefix));
+}
+
+/** Wait for writes to a file or subtree, including saves queued while earlier writes finish. */
+export async function drainSaves(path, destination) {
+	const { workspace } = state;
+	const source = pathKey(path);
+	for (;;) {
+		let pending = renaming;
+		if (!pending) {
+			for (const [key, save] of saves) {
+				if (within(key, source) || (destination && within(key, destination))) {
+					pending = save;
+					break;
+				}
+			}
+		}
+		if (!pending) return true;
+		await pending;
+		if (workspace !== state.workspace) return false;
 	}
-	old.dispose();
+}
+
+/** Finish writes under the old name before moving, and reserve the destination for the new models. */
+export async function renamePath(from, name) {
+	const { workspace } = state;
+	const source = pathKey(from);
+	const destination = pathKey(from.slice(0, -baseName(from).length) + name);
+	if (!(await drainSaves(from, destination)) || workspace !== state.workspace) return false;
+	if (source !== destination) {
+		const conflict = tabs.find(tab => within(pathKey(tab.path), destination));
+		if (conflict) {
+			toast(`Close the open tab for ${relativePath(conflict.path)} before renaming ${baseName(from)}.`, "error");
+			return false;
+		}
+	}
+	renaming = call("fs.rename", { path: from, name }).catch(err => {
+		if (workspace === state.workspace) fail(err);
+	});
+	const renamed = await renaming;
+	renaming = null;
+	if (!renamed || workspace !== state.workspace) return false;
+	fileRenamed(from, renamed.path);
+	return true;
+}
+
+/** Redirect pending reads after a move, or discard them after a deletion. */
+function redirectOpens(from, to) {
+	const source = pathKey(from);
+	for (const request of opening) {
+		if (request.workspace !== state.workspace || !request.path || !within(pathKey(request.path), source)) continue;
+		request.path = to ? to + request.path.slice(from.length) : null;
+	}
+}
+
+/** Follow a renamed file or folder, keeping each open buffer and its unsaved state. */
+function fileRenamed(from, to) {
+	redirectOpens(from, to);
+	const affected = affectedTabs(from);
+	if (!affected.length) return;
+	for (const tab of affected) {
+		const path = to + tab.path.slice(from.length);
+		const dirty = isDirty(tab);
+		const old = tab.model;
+		const model = monaco.editor.createModel(old.getValue(), undefined, monaco.Uri.file(path));
+		Object.assign(tab, { path, name: baseName(path), model, savedVersion: dirty ? -1 : model.getAlternativeVersionId(), viewState: null, read: null });
+		if (tab.disk === "deleted") tab.disk = null;
+		watchEdits(tab);
+		if (tab === active) {
+			editor.setModel(model);
+			for (const listener of activeListeners) listener(path);
+		}
+		old.dispose();
+	}
 	render();
 }
 
-/** The explorer deleted a file or folder: tabs for it and for anything inside it close. */
+/** The Recycle Bin holds only saved versions. Keep unsaved buffers open. */
 export function fileDeleted(target) {
-	const prefix = pathKey(target);
-	for (const tab of [...tabs]) {
-		const key = pathKey(tab.path);
-		if (key === prefix || key.startsWith(`${prefix}\\`) || key.startsWith(`${prefix}/`)) removeTab(tab);
+	redirectOpens(target, null);
+	for (const tab of affectedTabs(target)) {
+		if (!isDirty(tab)) removeTab(tab);
+		else {
+			tab.read = null;
+			tab.disk = "deleted";
+			tab.noticeHidden = false;
+			if (tab === active) renderNotice();
+		}
 	}
 }
 
@@ -364,6 +500,10 @@ export async function initEditor() {
 	// Absolute: language workers start from a blob URL, where a root-relative path is invalid.
 	window.require.config({ paths: { vs: `${location.origin}/monaco/vs` } });
 	monaco = await new Promise((resolve, reject) => window.require(["vs/editor/editor.main"], () => resolve(window.monaco), reject));
+	// Monaco cancels its pending work when a model is swapped or disposed; that is not an error.
+	window.addEventListener("unhandledrejection", event => {
+		if (event.reason?.name === "Canceled") event.preventDefault();
+	});
 
 	editor = monaco.editor.create($("editor-host"), {
 		model: null,
@@ -379,17 +519,11 @@ export async function initEditor() {
 	$("notice-primary").addEventListener("click", async () => {
 		const tab = active;
 		if (!tab) return;
-		if (tab.disk === "deleted") return removeTab(tab);
-		try {
-			const file = await call("fs.read", { path: tab.path });
-			if (file.text !== undefined) loadFromDisk(tab, file.text);
-		} catch (err) {
-			fail(err);
-		}
-		render();
+		if (tab.disk !== "changed") return closeTab(tab);
+		if (await refreshTab(tab, true)) render();
 	});
 	$("notice-secondary").addEventListener("click", () => {
-		if (active) active.disk = null;
+		if (active) active.noticeHidden = true;
 		renderNotice();
 	});
 	render();

@@ -188,11 +188,13 @@ class GhostText {
 			}
 		}
 		// Keys that send the message or swap the draft for another make the suggestion meaningless.
-		if (["Enter", "ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key)) {
-			clearTimeout(this.#timer);
-			this.#asked++;
-			this.#hide();
-		}
+		if (["Enter", "ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key)) this.reset();
+	}
+
+	reset() {
+		clearTimeout(this.#timer);
+		this.#asked++;
+		this.#hide();
 	}
 
 	#hide() {

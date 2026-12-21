@@ -261,6 +261,6 @@ html[data-theme="synthwave"] {
 	.toast.error { background: #2a0d1a; color: var(--danger); border-color: var(--danger); box-shadow: 0 0 20px #fe445044; }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::after, .dot { animation: none; }
+		.editor-empty::before, .start::after, .dot:is(.starting, .working, .attention) { animation: none; }
 	}
 }

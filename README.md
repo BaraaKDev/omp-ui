@@ -10,25 +10,25 @@ It gives you:
 - **Your agents**: a searchable list of omp agents, each with its own model, thinking level and freedom (how often it asks before acting). Each card shows whether the agent is idle, working, waiting for you or asleep.
 - **omp console**: talk to the selected agent. Type `/` for omp's commands, `!` to run a shell command the agent can see, `!!` for one it can't. omp suggests your next message, and the rest of a word as you type (press Tab to take it).
 - **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did.
-- **Process summary**: after every request, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
+- **Process summary**: after each completed agent run, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
 - Conversations, drafts and summaries are saved automatically. Unfinished work can be resumed after a restart.
 - Five themes: Basic Dark, Basic Light, Cyberpunk, Synthwave and Feudal Japan.
 
 ## Screenshots
 
-**An agent at work.** The Default agent has split a request between three helpers: a `smol` scout and two `task` agents, each shown live with its model, time and tokens.
+**An agent at work.** The Default agent has split a request between three helpers: a `smol` scout and two `task` agents. Its card expands to show them live with their model, time and tokens, and so does the console.
 
-![The omp console while the Default agent waits on three helper agents](docs/screenshots/working.png)
+![The Default agent's expanded card and the omp console while it waits on three helper agents](docs/screenshots/working.png)
 
-**Helper agents.** Open any helper to see the instructions it was given and every step it took.
+**Helper agents.** Open a helper to see the instructions it was given and the steps it took, when omp has its transcript.
 
 ![The Helper agents tab showing one helper's instructions and tool calls](docs/screenshots/helper-detail.png)
 
-**Process summary.** Every request gets a summary: who worked on it, for how long, the tokens used and an estimated cost.
+**Process summary.** Each completed run gets a summary: who worked on it, for how long, the tokens used and an estimated cost.
 
 ![The Process summary tab for a request handled by four agents](docs/screenshots/summary.png)
 
-**omp's commands.** Type `/` in the console for all of omp's slash commands, with descriptions.
+**omp's commands.** Type `/` in the console to open omp's slash commands with descriptions, then keep typing to search them.
 
 ![The slash command menu in the Cyberpunk theme](docs/screenshots/slash.png)
 
@@ -39,14 +39,14 @@ It gives you:
 ## Requirements
 
 > [!IMPORTANT]
-> **omp is required.** This app is only an interface to omp and does nothing without it.
+> **omp is required.** This app is only an interface to omp: every agent, model and command comes from it. Without omp you can still browse and edit files, but nothing else works.
 
 1. **omp**, installed and signed in to at least one model provider.
    - Windows (PowerShell): `irm https://omp.sh/install.ps1 | iex`
    - macOS / Linux: `curl -fsSL https://omp.sh/install | sh`
    - Then run `omp` once in a terminal to sign in and pick a default model. See the [omp docs](https://omp.sh/docs/quickstart).
    - Built and tested with omp 19.8.6.
-2. **Node.js** with npm (tested with Node 26).
+2. **Node.js** 22.12 or newer, with npm (tested with Node 26).
 3. **Windows** for the build and install scripts. Running from source with `npm start` uses plain Electron, but has only been tested on Windows.
 
 The app looks for omp in this order:
@@ -69,7 +69,7 @@ Open a folder, then pick an agent on the right (or create one with **+ New agent
 ## Building and installing (Windows)
 
 ```sh
-npm run build        # creates "dist/omp IDE"
+npm run build        # creates "dist/omp IDE" (downloads Electron's runtime the first time)
 npm run install-app  # copies it to %LOCALAPPDATA%\Programs\omp IDE and adds Desktop and Start menu shortcuts
 ```
 

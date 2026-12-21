@@ -7,6 +7,7 @@ import { $, call, fail, h } from "/ui.js";
 
 /** Must match the key in boot.js, which applies the saved theme before the first paint. */
 const THEME_KEY = "omp-ide:theme";
+const systemLight = matchMedia("(prefers-color-scheme: light)");
 
 /**
  * `editorBase` is the built-in editor palette the theme starts from. With `editorFromTokens`, the
@@ -89,7 +90,7 @@ function previewCard(theme) {
 }
 
 /** Brings everything that is not plain CSS in line with the theme on <html>. */
-function sync(theme) {
+function sync(theme, system = false) {
 	applyEditorTheme(theme);
 	$("theme-name").textContent = theme.name;
 	for (const card of $("theme-cards").children) {
@@ -100,6 +101,7 @@ function sync(theme) {
 	const tokens = getComputedStyle(document.documentElement);
 	const token = name => tokens.getPropertyValue(name).trim();
 	call("appearance.set", {
+		...(system && { system: true }),
 		dark: theme.dark,
 		background: token("--bg"),
 		titleBar: token("--titlebar-bg"),
@@ -107,7 +109,14 @@ function sync(theme) {
 	}).catch(fail);
 }
 
+function followSystem() {
+	const theme = findTheme(systemLight.matches ? "basic-light" : "basic-dark");
+	document.documentElement.dataset.theme = theme.id;
+	sync(theme, true);
+}
+
 function setTheme(theme) {
+	systemLight.removeEventListener("change", followSystem);
 	document.documentElement.dataset.theme = theme.id;
 	localStorage.setItem(THEME_KEY, theme.id);
 	sync(theme);
@@ -122,8 +131,11 @@ export function openThemePicker() {
 export function initThemes() {
 	$("theme-cards").replaceChildren(...THEMES.map(previewCard));
 	$("theme-button").addEventListener("click", openThemePicker);
-	// A saved theme that no longer exists falls back to the first one.
-	const theme = findTheme(document.documentElement.dataset.theme);
+	const theme = findTheme(localStorage.getItem(THEME_KEY));
 	if (theme) sync(theme);
-	else setTheme(THEMES[0]);
+	else {
+		localStorage.removeItem(THEME_KEY);
+		systemLight.addEventListener("change", followSystem);
+		followSystem();
+	}
 }
