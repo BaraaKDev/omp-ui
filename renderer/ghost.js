@@ -62,6 +62,14 @@ class GhostText {
 		});
 		input.addEventListener("click", () => this.#caretMoved());
 		input.addEventListener("scroll", () => this.#scroll());
+		// The box narrows when the file chip appears or a pane is resized; a suggestion on screen follows it.
+		const relayout = new ResizeObserver(() => {
+			if (this.#overlay.hidden) return;
+			this.#layout();
+			this.#scroll();
+		});
+		relayout.observe(input);
+		relayout.observe(input.parentElement);
 		// A word guess is about the caret; an offered message waits in the box until it is used.
 		input.addEventListener("blur", () => {
 			if (!this.#shown?.message) this.#hide();
@@ -193,8 +201,19 @@ class GhostText {
 		this.#input.classList.remove("ghosted");
 	}
 
-	/** Lays the overlay exactly over the box: the draft in invisible ink, then the suggestion. */
+	/** Shows the draft in invisible ink, then the suggestion, laid exactly over the box. */
 	#render(suffix) {
+		this.#layout();
+		this.#typed.textContent = this.#input.value;
+		this.#suffix.textContent = suffix;
+		this.#overlay.hidden = false;
+		// The box's own hint would show through the suggestion.
+		this.#input.classList.add("ghosted");
+		this.#scroll();
+	}
+
+	/** Gives the overlay the box's position, size and text styles. */
+	#layout() {
 		const input = this.#input;
 		const overlay = this.#overlay;
 		const style = getComputedStyle(input);
@@ -205,12 +224,6 @@ class GhostText {
 		overlay.style.top = `${input.offsetTop}px`;
 		overlay.style.width = `${input.offsetWidth}px`;
 		overlay.style.height = `${input.offsetHeight}px`;
-		this.#typed.textContent = input.value;
-		this.#suffix.textContent = suffix;
-		overlay.hidden = false;
-		// The box's own hint would show through the suggestion.
-		input.classList.add("ghosted");
-		this.#scroll();
 	}
 
 	#scroll() {

@@ -55,6 +55,39 @@ const startsBlock = (lines, at) =>
 	LIST_ITEM.test(lines[at]) ||
 	isTableStart(lines, at);
 
+/** Longest word a table cell keeps whole; it sets how narrow the cell's column may get. */
+const CELL_WORD_MAX = 24;
+/** One character of cell text as it appears in the HTML: an entity or a plain character. */
+const HTML_CHAR = /&#?\w+;|[^&]/g;
+
+/**
+ * A table's columns are never narrower than the longest word in them, so a single long word (a
+ * URL, a deep path) would widen its column until the others are squeezed to a word per line.
+ * Words longer than CELL_WORD_MAX get break points after each "/" or "\" and at least every
+ * CELL_WORD_MAX characters; shorter ones stay whole. Only text between tags is touched.
+ */
+const breakLongWords = html =>
+	html.replace(/(^|>)([^<]+)/g, (_, lead, text) =>
+		lead +
+		text.replace(/[^\s<]+/g, word => {
+			const chars = word.match(HTML_CHAR);
+			if (chars.length <= CELL_WORD_MAX) return word;
+			let out = "";
+			let run = 0;
+			for (const char of chars) {
+				out += char;
+				run++;
+				if (char === "/" || char === "\\" || run === CELL_WORD_MAX) {
+					out += "<wbr>";
+					run = 0;
+				}
+			}
+			return out;
+		}),
+	);
+
+const cellHtml = source => breakLongWords(inline(source));
+
 function table(lines, start) {
 	const head = splitRow(lines[start]);
 	const align = splitRow(lines[start + 1]).map(cell =>
@@ -64,9 +97,9 @@ function table(lines, start) {
 	let at = start + 2;
 	const rows = [];
 	while (at < lines.length && lines[at].trim() && lines[at].includes("|")) rows.push(splitRow(lines[at++]));
-	const headHtml = head.map((cell, column) => `<th${cellAttr(column)}>${inline(cell)}</th>`).join("");
+	const headHtml = head.map((cell, column) => `<th${cellAttr(column)}>${cellHtml(cell)}</th>`).join("");
 	const bodyHtml = rows
-		.map(row => `<tr>${head.map((_, column) => `<td${cellAttr(column)}>${inline(row[column] ?? "")}</td>`).join("")}</tr>`)
+		.map(row => `<tr>${head.map((_, column) => `<td${cellAttr(column)}>${cellHtml(row[column] ?? "")}</td>`).join("")}</tr>`)
 		.join("");
 	return [`<div class="table-wrap"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`, at];
 }

@@ -410,7 +410,8 @@ select { width: auto; cursor: pointer; }
 .md .task { font-size: 1.05em; }
 .table-wrap { overflow-x: auto; }
 .md table { border-collapse: collapse; }
-.md th, .md td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; }
+/* Cells break only between words, so "src/todo.ts" stays on one line; markdown.js adds break points to very long words. */
+.md th, .md td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; overflow-wrap: break-word; }
 .md th { background: var(--surface-2); }
 
 pre.code {
@@ -598,10 +599,12 @@ details.thinking .body { white-space: pre-wrap; overflow-wrap: anywhere; display
 /* Ghost text: the draft again in invisible ink over the message box, then omp's suggestion. */
 .has-ghost { position: relative; }
 .ghost-overlay { position: absolute; z-index: 1; pointer-events: none; overflow: hidden; white-space: pre; border-style: solid; border-color: transparent; background: none; margin: 0; }
-.ghost-typed { color: transparent; }
-.ghost-suffix { color: var(--muted); opacity: 0.8; }
+/* A suggestion too long for the box is cut short with "…", so the Tab key always fits inside it. */
+.ghost-overlay:not([hidden]) { display: flex; }
+.ghost-typed { flex: none; color: transparent; }
+.ghost-suffix { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.8; }
 .ghosted::placeholder { color: transparent; }
-.ghost-key { margin-left: 6px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-s); font-family: var(--font-ui); font-size: 0.7rem; color: var(--muted); vertical-align: 1px; }
+.ghost-key { flex: none; align-self: center; line-height: normal; margin: 0 1px 0 6px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-s); font-family: var(--font-ui); font-size: 0.7rem; color: var(--muted); }
 .hint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--muted); font-size: 0.78rem; padding: 5px 4px 0; }
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0; }
 .attachment { position: relative; }
