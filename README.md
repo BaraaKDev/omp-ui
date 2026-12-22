@@ -7,7 +7,7 @@ A desktop IDE for [omp](https://omp.sh), the coding agent. The app adds no AI of
 It gives you:
 
 - A file explorer and a code editor (Monaco, the editor from VS Code).
-- **Your agents**: a searchable list of omp agents, each with its own model, thinking level and freedom (how often it asks before acting). Each card shows whether the agent is idle, working, waiting for you or asleep.
+- **Your agents**: a searchable list of omp agents, each with its own model, thinking level and freedom (how often it asks before acting), all of which you can change from the console's header. Helper agents follow their agent's freedom: unless it works without asking, it asks you before handing them work. Each card shows whether the agent is idle, working, waiting for you or asleep.
 - **omp console**: talk to the selected agent. Type `/` for omp's commands, `!` to run a shell command the agent can see, `!!` for one it can't. omp suggests your next message, and the rest of a word as you type (press Tab to take it). Pictures an agent generates (with omp's `generate_image` enabled) or opens show right in the conversation; click one to see it full size.
 - **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did.
 - **Process summary**: after each completed agent run, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.

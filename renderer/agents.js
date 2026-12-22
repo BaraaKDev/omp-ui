@@ -30,24 +30,46 @@ export const EFFORT_LABEL = {
 	max: "Maximum",
 	persistent: "Persistent",
 };
-const APPROVALS = [
+const svgIcon = body =>
+	`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+/**
+ * How much an agent may do without asking (omp's approval modes). Helper agents can't ask anything
+ * themselves: omp runs them without prompts and has their agent ask before it starts them instead.
+ * Icons: a shield for the checked middle ground, a lock for asking about everything, a bolt for none.
+ */
+export const APPROVALS = [
 	{
 		value: "write",
 		title: "Ask before running commands",
-		text: "Reads and edits files on its own, but asks you before it runs anything.",
+		text: "Reads and edits files on its own, but asks you before it runs anything or hands work to helper agents.",
+		icon: svgIcon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'),
 		recommended: true,
 	},
 	{
 		value: "always-ask",
 		title: "Ask before every change",
-		text: "Asks before editing files and before running commands.",
+		text: "Asks before editing files, running commands or handing work to helper agents.",
+		icon: svgIcon('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+		tone: "ok",
 	},
 	{
 		value: "yolo",
 		title: "Work without asking",
-		text: "Never asks for permission. Fastest, but nothing it does is checked by you first.",
+		text: "Never asks for permission, and starts helper agents on its own. Fastest, but nothing it does is checked by you first.",
+		icon: svgIcon('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>'),
+		tone: "warn",
 	},
 ];
+/** omp's other approval mode, which an omp config can set for the default agent. */
+export const APPROVAL_CACHED = {
+	value: "always-ask-cached",
+	title: "Ask before reading files",
+	text: "omp's setting: also asks before reading files, and can remember what you allow.",
+	icon: svgIcon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+	tone: "ok",
+};
+/** The default agent follows omp's own setting for the folder until it gets one of its own; omp's default is yolo. */
+export const approvalOf = agent => agent.approvalMode ?? state.workspace?.approvalMode ?? "yolo";
 const GEAR_ICON =
 	'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
@@ -417,6 +439,12 @@ function toggleModelPop() {
 
 const newAgent = { model: null };
 
+function approvalIcon(option) {
+	const span = h("span", { class: option.tone ? `choice-icon tone-${option.tone}` : "choice-icon" });
+	span.innerHTML = option.icon;
+	return span;
+}
+
 function renderApprovalChoices(host, name, value) {
 	host.replaceChildren(
 		...APPROVALS.map(option =>
@@ -427,7 +455,7 @@ function renderApprovalChoices(host, name, value) {
 				h(
 					"div",
 					{},
-					h("b", {}, option.title, option.recommended ? h("span", { class: "tag", text: "Recommended" }) : null),
+					h("b", {}, approvalIcon(option), option.title, option.recommended ? h("span", { class: "tag", text: "Recommended" }) : null),
 					h("small", { text: option.text }),
 				),
 			),
@@ -514,15 +542,13 @@ function openSettings(id) {
 	const agent = state.agents.get(id);
 	if (!agent) return;
 	settingsId = id;
-	// The default agent runs on omp's own permission settings and can't be deleted: only its name
-	// and instructions are the user's to set here.
+	// The default agent starts on omp's own permission setting and can't be deleted.
 	const isDefault = isDefaultAgent(agent);
 	$("s-name").value = agent.name;
 	$("s-instructions").value = agent.instructions ?? "";
-	$("s-approval-field").hidden = isDefault;
 	$("s-console-note").hidden = !isDefault;
 	$("s-delete").hidden = isDefault;
-	if (!isDefault) renderApprovalChoices($("s-approval"), "s-approval", agent.approvalMode);
+	renderApprovalChoices($("s-approval"), "s-approval", approvalOf(agent));
 	showFormError("settings-form-error", "");
 	$("dlg-settings").showModal();
 }
@@ -532,7 +558,9 @@ async function saveSettings(form) {
 	if (!agent) return $("dlg-settings").close();
 	try {
 		const update = { id: agent.id, name: $("s-name").value, instructions: $("s-instructions").value };
-		if (!isDefaultAgent(agent)) update.approvalMode = form.elements["s-approval"].value;
+		// Only a different choice is sent, so renaming the default agent leaves it on omp's setting.
+		const approval = form.elements["s-approval"].value;
+		if (approval && approval !== approvalOf(agent)) update.approvalMode = approval;
 		await call("agents.update", update);
 		$("dlg-settings").close();
 	} catch (err) {

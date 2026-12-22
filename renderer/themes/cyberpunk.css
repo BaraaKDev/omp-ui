@@ -150,7 +150,7 @@ html[data-theme="cyberpunk"] {
 	.icon-btn:hover, .text-btn:hover { background: #00e5ff14; color: var(--accent); }
 
 	input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px #00e5ff44; }
-	select { color: var(--accent); font-weight: 600; }
+	select, .picker-btn { color: var(--accent); font-weight: 600; }
 
 	/* ── Title bar and status bar ──────────────────────────────────────── */
 
