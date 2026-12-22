@@ -30,11 +30,15 @@ It gives you:
 
 **omp's commands.** Type `/` in the console to open omp's slash commands with descriptions, then keep typing to search them.
 
-![The slash command menu in the Cyberpunk theme](docs/screenshots/slash.png)
+![The slash command menu in the Basic Dark theme](docs/screenshots/slash.png)
 
 **Themes.** Switch looks at any time with Ctrl+Shift+T.
 
 ![The theme picker with Basic Dark, Basic Light, Cyberpunk, Synthwave, Feudal Japan and Cozy Cabin, shown in the Cozy Cabin theme](docs/screenshots/themes.png)
+
+Synthwave, Cyberpunk, Feudal Japan and Cozy Cabin each have a painting on the start screen and behind the empty editor, and a small animated scene in the corners: a cassette and a neon sign, a bowl of ramen and a hologram, a bowl of matcha and a stone lantern, a mug of coffee and a fireplace. The animations stop when Windows is set to show fewer animations.
+
+![The empty editor and corner scenes of the Synthwave, Cyberpunk, Feudal Japan and Cozy Cabin themes](docs/screenshots/theme-gallery.png)
 
 ## Requirements
 
