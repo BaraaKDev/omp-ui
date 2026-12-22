@@ -1,6 +1,8 @@
 /*
- * Synthwave: an 80s night drive. Deep purple dusk, a striped sunset sun over a neon grid, hot pink
- * and cyan glow, chrome lettering, soft rounded shapes.
+ * Synthwave: an 80s night drive. Deep purple dusk, hot pink and cyan glow, chrome lettering, soft
+ * rounded shapes. A painting of a car driving into a striped sunset over the neon grid (art/synthwave.jpg)
+ * fills the start screen and the empty editor, with neon motes rising over it; a cassette plays under
+ * the files and a neon palm sign buzzes under the agents.
  * Tokens first (they also colour this theme's card in the picker), then the rules that reshape
  * the app when it is the active theme. Values the app reads from script are plain hex.
  */
@@ -68,9 +70,46 @@
 }
 .theme-card[data-theme="synthwave"] .theme-current { color: var(--accent-2); -webkit-text-fill-color: var(--accent-2); }
 .theme-card[data-theme="synthwave"] .mini-send { background: linear-gradient(90deg, #ff8b39, #ff3ea5); }
+/* The painting, dimmed so the name and description stay readable. */
+.theme-card[data-theme="synthwave"] {
+	background:
+		linear-gradient(180deg, #1b102966, #1b1029cc 55%, #1b1029f0),
+		url("/themes/art/synthwave.jpg") center 55% / cover;
+}
 
-@keyframes sw-drive { to { background-position: 0 48px, 0 0; } }
 @keyframes sw-pulse { 50% { box-shadow: 0 0 3px currentColor; opacity: 0.55; } }
+/* Motes rise one tile (300px) per loop, so it repeats without a seam; a slow sway on top. */
+@keyframes sw-rise { to { transform: translateY(-300px); } }
+@keyframes sw-sway { from { translate: -12px 0; } to { translate: 12px 0; } }
+/* Now and then a shooting star crosses the sky. */
+@keyframes sw-meteor {
+	0% { opacity: 0; transform: rotate(16deg) translateX(0); }
+	1.5% { opacity: 1; }
+	6% { opacity: 0; transform: rotate(16deg) translateX(460px); }
+	100% { opacity: 0; transform: rotate(16deg) translateX(460px); }
+}
+@keyframes sw-spin { to { transform: rotate(-360deg); } }
+@keyframes sw-beat { from { opacity: 0.55; } to { opacity: 1; } }
+/* A neon tube that is nearly steady and stutters twice a cycle. */
+@keyframes sw-neon {
+	0%, 60%, 63.5%, 66%, 87%, 89.5%, 100% { opacity: 1; filter: brightness(1); }
+	61% { opacity: 0.35; filter: brightness(0.6); }
+	62.5% { opacity: 0.9; filter: brightness(1.1); }
+	64.5% { opacity: 0.5; filter: brightness(0.7); }
+	88% { opacity: 0.6; filter: brightness(0.8); }
+}
+/* Same beat as sw-neon, so the glow on the wall stutters with the tubes. */
+@keyframes sw-neonglow {
+	0%, 60%, 63.5%, 66%, 87%, 89.5%, 100% { opacity: 1; }
+	61% { opacity: 0.2; }
+	62.5% { opacity: 0.85; }
+	64.5% { opacity: 0.35; }
+	88% { opacity: 0.5; }
+}
+@keyframes sw-twinkle {
+	0%, 100% { opacity: 0; transform: scale(0.6); }
+	50% { opacity: 1; transform: scale(1); }
+}
 
 html[data-theme="synthwave"] {
 	/* Shared looks. */
@@ -78,10 +117,9 @@ html[data-theme="synthwave"] {
 	--neon-cyan: 0 0 4px #36f9f6, 0 0 12px #36f9f699;
 	--chrome: linear-gradient(180deg, #ffffff 8%, #b9f6ff 44%, #ff7edb 54%, #ff3ea5 72%, #fede5d 100%);
 	--sunset: linear-gradient(90deg, #ff8b39, #ff3ea5 55%, #c43cff);
-	/* The neon floor: cyan lines on a perspective plane, drawn by a pseudo-element. */
-	--grid:
-		linear-gradient(#36f9f6 2px, transparent 2px) 0 0 / 100% 48px,
-		linear-gradient(90deg, #36f9f6 2px, transparent 2px) 0 0 / 60px 100%;
+	--painting: url("/themes/art/synthwave.jpg");
+	/* Neon motes: a 320 × 300 tile, rising one tile height per loop. */
+	--motes: url("/themes/art/sparkles.svg") 0 0 / 320px 300px;
 
 	.app-name, .editor-empty h2, .agent-empty h2, dialog h2, .start h1 {
 		background: var(--chrome);
@@ -131,22 +169,136 @@ html[data-theme="synthwave"] {
 	.tab-close:hover { background: #ff3ea52e; }
 	.keys dt { background: transparent; border-color: var(--accent-2); color: var(--accent-2); }
 
-	/* With no file open the editor shows the night drive: a sunset over the grid. */
-	.editor-empty { position: relative; overflow: hidden; isolation: isolate; }
-	.editor-empty::before {
+	/* With no file open the editor shows the night drive, with neon motes rising and a shooting star. */
+	.editor-empty {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		background:
+			radial-gradient(ellipse 50% 42% at 50% 46%, #1b1029e0, #1b1029a6 60%, #1b10294d),
+			var(--painting) center 55% / cover;
+		color: #e2d4ff;
+	}
+	.editor-empty::before, .editor-empty::after {
 		content: "";
 		position: absolute;
-		inset: auto -50% 0;
-		height: 42%;
 		z-index: -1;
-		background: var(--grid);
-		opacity: 0.35;
-		transform: perspective(260px) rotateX(62deg);
-		transform-origin: bottom;
-		mask-image: linear-gradient(transparent, #000 60%);
-		animation: sw-drive 2.4s linear infinite;
+		pointer-events: none;
+	}
+	.editor-empty::before {
+		inset: 0 -20px -300px;
+		background: var(--motes);
+		animation: sw-rise 22s linear infinite, sw-sway 6s ease-in-out infinite alternate;
+		will-change: transform;
+	}
+	.editor-empty::after {
+		top: 8%;
+		left: 12%;
+		width: 130px;
+		height: 2px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, transparent, #ffd6f5 70%, #fff);
+		box-shadow: 0 0 6px #ff7edb;
+		opacity: 0;
+		transform-origin: 100% 50%;
+		animation: sw-meteor 13s linear 3s infinite;
 	}
 	.editor-empty h2 { filter: drop-shadow(0 0 8px #ff3ea5aa); }
+
+	/*
+	 * ── Corners: a cassette playing under the files, a neon palm sign under the agents ──
+	 * Each corner is four layers: the pane's ::before, its head's ::before and ::after (the head is
+	 * not positioned, so these are placed in the pane too) and the pane's ::after, painted in that
+	 * order behind the pane's contents. All are sized in cqw of the pane, so they stay together at
+	 * any pane width, and move by transform, opacity and filter only, which the compositor animates
+	 * without repainting the pane.
+	 */
+	#explorer, #agent-pane { container-type: inline-size; isolation: isolate; }
+	#explorer {
+		--tape: min(190px, 84cqw);
+		/* Where the cassette's box sits; the tape itself fills its lower two thirds. */
+		--tape-x: 10px;
+		--tape-y: calc(10px - 0.08 * var(--tape));
+	}
+	#agent-pane { --sign: min(210px, 56cqw); }
+	:is(#explorer, #agent-pane)::before, :is(#explorer, #agent-pane)::after,
+	:is(#explorer, #agent-pane) > .pane-head::before, :is(#explorer, #agent-pane) > .pane-head::after {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	/* Neon light spilling from the cassette, pulsing like a beat. */
+	#explorer::before {
+		left: calc(var(--tape-x) - 0.05 * var(--tape));
+		bottom: calc(var(--tape-y) + 0.02 * var(--tape));
+		width: calc(1.1 * var(--tape));
+		height: calc(0.8 * var(--tape));
+		background: radial-gradient(ellipse 50% 50%, #ff3ea540, #36f9f61f 50%, transparent 75%);
+		animation: sw-beat 0.9s ease-in-out infinite alternate;
+	}
+	#explorer > .pane-head::before {
+		left: var(--tape-x);
+		bottom: var(--tape-y);
+		width: var(--tape);
+		aspect-ratio: 1;
+		background: url("/themes/art/cassette.webp") center / 100% 100% no-repeat;
+	}
+	/* The two reels, turning over the ones painted in the cassette's window. */
+	#explorer > .pane-head::after, #explorer::after {
+		left: calc(var(--tape-x) + 0.2407 * var(--tape));
+		bottom: calc(var(--tape-y) + 0.3204 * var(--tape));
+		width: calc(0.1616 * var(--tape));
+		aspect-ratio: 1;
+		background: url("/themes/art/reel.svg") center / 100% 100% no-repeat;
+		animation: sw-spin 3s linear infinite;
+	}
+	#explorer::after { left: calc(var(--tape-x) + 0.6023 * var(--tape)); }
+
+	/* The sign's glow on the wall behind it. */
+	#agent-pane::before {
+		right: calc(14px - 0.15 * var(--sign));
+		bottom: calc(34px - 0.1 * var(--sign));
+		width: calc(1.3 * var(--sign));
+		height: calc(1.2 * var(--sign));
+		background: radial-gradient(ellipse 50% 50%, #ff3ea559, #9d3cff24 45%, transparent 75%);
+		animation: sw-neonglow 7s linear infinite;
+	}
+	#agent-pane > .pane-head::before {
+		right: 14px;
+		bottom: 34px;
+		width: var(--sign);
+		aspect-ratio: 1;
+		background: url("/themes/art/neon-palm.webp") center / 100% 100% no-repeat;
+		animation: sw-neon 7s linear infinite;
+	}
+	/* Stars twinkling around the sign. Two scatterings take turns. */
+	#agent-pane::after, #agent-pane > .pane-head::after {
+		right: calc(14px - 0.04 * var(--sign));
+		bottom: calc(34px + 0.1 * var(--sign));
+		width: calc(1.08 * var(--sign));
+		height: calc(0.95 * var(--sign));
+		--star: radial-gradient(circle, #fff 1px, #ff9fe5aa 2.2px, transparent 5px);
+		--star-c: radial-gradient(circle, #fff 1px, #7ffcfaaa 2.2px, transparent 5px);
+		opacity: 0;
+		animation: sw-twinkle 3.4s ease-in-out infinite;
+	}
+	#agent-pane::after {
+		background:
+			var(--star) 6% 70% / 12px 12px no-repeat,
+			var(--star-c) 94% 54% / 12px 12px no-repeat,
+			var(--star-c) 18% 12% / 12px 12px no-repeat,
+			var(--star) 80% 4% / 12px 12px no-repeat;
+	}
+	#agent-pane > .pane-head::after {
+		background:
+			var(--star-c) 2% 34% / 12px 12px no-repeat,
+			var(--star) 98% 86% / 12px 12px no-repeat,
+			var(--star) 50% 0 / 12px 12px no-repeat,
+			var(--star-c) 92% 24% / 12px 12px no-repeat;
+		animation-delay: -1.7s;
+	}
 
 	/* ── omp console ───────────────────────────────────────────────────── */
 
@@ -215,45 +367,36 @@ html[data-theme="synthwave"] {
 	.popover { border-color: #ff3ea588; }
 	.theme-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent), 0 0 22px #ff3ea566; }
 
-	/* ── Start screen: a striped sun setting over the neon grid ───────── */
+	/* ── Start screen: the night drive into the sunset, with neon motes rising ── */
 
 	.start { position: relative; }
-	.start::before {
-		content: "";
-		width: 170px;
-		aspect-ratio: 1;
-		flex: none;
-		border-radius: 50%;
-		background: linear-gradient(180deg, #fede5d 8%, #ff8b39 45%, #ff3ea5 75%, #c43cff 100%);
-		/* Solid top half; the bottom half is cut into bands that thicken toward the horizon. */
-		mask-image:
-			linear-gradient(#000, #000),
-			linear-gradient(#000 0 9%, transparent 9% 14%, #000 14% 30%, transparent 30% 38%, #000 38% 54%, transparent 54% 65%, #000 65% 78%, transparent 78% 92%, #000 92%);
-		mask-size: 100% 50%, 100% 50%;
-		mask-position: top, bottom;
-		mask-repeat: no-repeat;
-		margin-bottom: -6px;
-	}
 	.start::after {
 		content: "";
 		position: fixed;
-		inset: auto -50% 0;
-		height: 38vh;
+		inset: 0;
+		z-index: -2;
+		background:
+			radial-gradient(ellipse 36% 28% at 50% 52%, #1b1029cc, #1b102973 60%, transparent),
+			linear-gradient(180deg, #1b102966, transparent 30%),
+			var(--painting) center 55% / cover;
+	}
+	.start::before {
+		content: "";
+		position: fixed;
+		inset: 0 -20px -300px;
 		z-index: -1;
-		background: var(--grid);
-		opacity: 0.4;
-		transform: perspective(300px) rotateX(64deg);
-		transform-origin: bottom;
-		mask-image: linear-gradient(transparent, #000 50%);
-		animation: sw-drive 2.4s linear infinite;
+		background: var(--motes);
+		pointer-events: none;
+		animation: sw-rise 22s linear infinite, sw-sway 6s ease-in-out infinite alternate;
+		will-change: transform;
 	}
 	.start h1 {
 		font-size: 2.8rem;
 		filter: drop-shadow(0 0 10px #ff3ea5cc) drop-shadow(0 2px 0 #9d3cff);
 	}
-	.lead { color: #d9c6f5; }
+	.lead { color: #e6d8ff; text-shadow: 0 1px 2px #000000b3; }
 	.recent h2 { color: var(--accent-2); font-family: var(--font-display); font-weight: 400; letter-spacing: 0.12em; }
-	.recent-item { background: #221535d9; }
+	.recent-item { background: #221535e6; backdrop-filter: blur(4px); }
 	.recent-item:hover { background: var(--surface-2); border-color: var(--accent); box-shadow: 0 0 18px #ff3ea544; }
 	.recent-item b { color: var(--titlebar-text); }
 
@@ -261,6 +404,7 @@ html[data-theme="synthwave"] {
 	.toast.error { background: #2a0d1a; color: var(--danger); border-color: var(--danger); box-shadow: 0 0 20px #fe445044; }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::after, .dot:is(.starting, .working, .attention) { animation: none; }
+		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention), #explorer::before, #explorer::after, #explorer > .pane-head::after, #agent-pane::before, #agent-pane > .pane-head::before { animation: none; }
+		.editor-empty::after, #agent-pane::after, #agent-pane > .pane-head::after { display: none; }
 	}
 }

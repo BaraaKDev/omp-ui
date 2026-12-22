@@ -31,7 +31,7 @@ const THEMES = [
 	{
 		id: "cyberpunk",
 		name: "Cyberpunk",
-		blurb: "Neon on black. Hard angles, glowing edges and a techno typeface.",
+		blurb: "Neon on black, hard angles and rain falling on a neon street.",
 		dark: true,
 		editorBase: "vs-dark",
 		editorFromTokens: true,

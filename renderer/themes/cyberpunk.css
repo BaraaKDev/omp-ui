@@ -1,5 +1,7 @@
 /*
- * Cyberpunk: neon on near-black, hard angles, glowing edges, techno type.
+ * Cyberpunk: neon on near-black, hard angles, glowing edges, techno type. A painting of a rainy
+ * neon street (art/cyberpunk.jpg) fills the start screen and the empty editor with rain falling over
+ * it; a bowl of ramen steams under the files and a hologram flickers under the agents.
  * Tokens first (they also colour this theme's card in the picker), then the rules that reshape
  * the app when it is the active theme. Values the app reads from script are plain hex.
  */
@@ -67,16 +69,57 @@
 /* How this theme's card looks in the picker, whichever theme is active. */
 .theme-card[data-theme="cyberpunk"] b { text-transform: uppercase; letter-spacing: 0.1em; color: #fff; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); }
 .theme-card[data-theme="cyberpunk"] .mini-send { background: var(--accent-3); }
+/* The painting, dimmed so the name and description stay readable. */
+.theme-card[data-theme="cyberpunk"] {
+	background:
+		linear-gradient(180deg, #05060f73, #05060fd9 55%, #05060ff2),
+		url("/themes/art/cyberpunk.jpg") center 40% / cover;
+}
 
+/* Transform and opacity only, so the compositor runs it without repainting the text every frame. */
 @keyframes cp-glitch {
-	0%, 91%, 100% { text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); transform: none; }
-	92% { text-shadow: -4px 0 var(--accent-2), 4px 0 var(--accent); transform: translateX(2px) skewX(-8deg); }
-	94% { text-shadow: 4px 0 var(--accent-2), -4px 0 var(--accent); transform: translateX(-2px); }
-	96% { text-shadow: -2px 0 var(--accent-2), 2px 0 var(--accent); transform: skewX(4deg); }
+	0%, 91%, 100% { transform: none; opacity: 1; }
+	92% { transform: translateX(3px) skewX(-10deg); opacity: 0.8; }
+	93% { transform: translateX(-3px) skewX(6deg); opacity: 1; }
+	94% { transform: translateX(2px) scaleY(0.92); opacity: 0.7; }
+	96% { transform: skewX(4deg); opacity: 1; }
 }
 @keyframes cp-pulse { 50% { box-shadow: 0 0 2px currentColor; opacity: 0.55; } }
+/* Rain: the layer is tilted and slides one tile (300px) along the streaks per loop, without a seam. */
+@keyframes cp-rain {
+	from { transform: rotate(12deg) translateY(0); }
+	to { transform: rotate(12deg) translateY(300px); }
+}
+@keyframes cp-steam {
+	0% { opacity: 0; transform: translateY(14%) scale(0.8, 0.7); }
+	35% { opacity: 0.6; }
+	70% { transform: translateY(-14%) scale(1.05, 1); }
+	100% { opacity: 0; transform: translateY(-30%) scale(1.15, 1.1); }
+}
+@keyframes cp-bob { from { translate: 0 1.5%; } to { translate: 0 -1.5%; } }
+/* The hologram mostly holds steady, with two short glitches a cycle. */
+@keyframes cp-holo {
+	0%, 100% { opacity: 0.92; transform: none; }
+	40% { opacity: 0.85; transform: none; }
+	41% { opacity: 0.45; transform: translateX(3%) skewX(-8deg); }
+	42% { opacity: 0.95; transform: translateX(-2%); }
+	43% { opacity: 0.9; transform: none; }
+	77% { opacity: 1; }
+	78% { opacity: 0.55; }
+	79% { opacity: 0.95; }
+}
+/* A scan line sweeping down the globe. */
+@keyframes cp-scan {
+	0% { opacity: 0; transform: translateY(0); }
+	12%, 82% { opacity: 0.9; }
+	100% { opacity: 0; transform: translateY(var(--scan)); }
+}
 
 html[data-theme="cyberpunk"] {
+	--painting: url("/themes/art/cyberpunk.jpg");
+	/* Rain: a 200 × 300 tile, sliding one tile height per loop. */
+	--rain: url("/themes/art/rain.svg") 0 0 / 200px 300px;
+
 	/* ── Controls ──────────────────────────────────────────────────────── */
 
 	/* Buttons are notched plates: the element paints the edge, ::before paints the face inside it. */
@@ -112,7 +155,7 @@ html[data-theme="cyberpunk"] {
 	/* ── Title bar and status bar ──────────────────────────────────────── */
 
 	#titlebar { border-bottom-color: var(--accent-2); box-shadow: 0 0 18px #ff2bd655; }
-	.app-name { color: #fff; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; animation: cp-glitch 7s infinite; }
+	.app-name { color: #fff; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); animation: cp-glitch 7s infinite; }
 	.title-btn { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
 	.title-btn:hover { background: #00e5ff14; color: var(--accent); text-shadow: 0 0 8px var(--accent); }
 	#title-text { font-family: var(--font-mono); font-size: 0.75rem; }
@@ -139,6 +182,99 @@ html[data-theme="cyberpunk"] {
 	.editor-empty h2, dialog h2 { color: #fff; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); }
 	.editor-empty p, .agent-empty > p, .request .question, .lead { font-family: var(--font-mono); font-size: 13px; }
 	.keys dt { background: transparent; border-color: var(--accent); color: var(--accent); }
+
+	/* With no file open the editor shows the neon street, with rain falling over it. */
+	.editor-empty {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		background:
+			radial-gradient(ellipse 50% 42% at 50% 46%, #05060fe6, #05060fb3 60%, #05060f66),
+			var(--painting) center 40% / cover;
+		color: #d6f6ff;
+	}
+	.editor-empty .keys dt { background: #05060fb3; }
+	.editor-empty::before {
+		content: "";
+		position: absolute;
+		inset: -400px -40% -100px;
+		z-index: -1;
+		background: var(--rain);
+		pointer-events: none;
+		animation: cp-rain 0.7s linear infinite;
+		will-change: transform;
+	}
+
+	/*
+	 * ── Corners: a bowl of ramen under the files, a hologram under the agents ──
+	 * Each corner is three layers: the pane's ::before and its head's ::before and ::after (the head
+	 * is not positioned, so these are placed in the pane too), painted in that order behind the
+	 * pane's contents; the pane's ::after is the scanlines over everything. All are sized in cqw of
+	 * the pane, so they stay together at any pane width, and move by transform, opacity and filter
+	 * only, which the compositor animates without repainting the pane.
+	 */
+	#explorer, #agent-pane { container-type: inline-size; isolation: isolate; }
+	#explorer {
+		--bowl: min(180px, 82cqw);
+		--bowl-y: calc(10px - 0.07 * var(--bowl));
+	}
+	#agent-pane {
+		--holo: min(210px, 56cqw);
+		--holo-y: calc(34px - 0.04 * var(--holo));
+	}
+	:is(#explorer, #agent-pane)::before,
+	:is(#explorer, #agent-pane) > .pane-head::before, :is(#explorer, #agent-pane) > .pane-head::after {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	#explorer::before {
+		left: 10px;
+		bottom: var(--bowl-y);
+		width: var(--bowl);
+		aspect-ratio: 1;
+		background: url("/themes/art/ramen.webp") center / 100% 100% no-repeat;
+	}
+	/* Steam from the broth: two sets of wisps taking turns. */
+	#explorer > .pane-head::before, #explorer > .pane-head::after {
+		left: calc(10px + 0.287 * var(--bowl));
+		bottom: calc(var(--bowl-y) + 0.44 * var(--bowl));
+		width: calc(0.3 * var(--bowl));
+		aspect-ratio: 100 / 125;
+		background: url("/themes/art/steam.svg") center / 100% 100% no-repeat;
+		transform-origin: 50% 100%;
+		opacity: 0;
+		animation: cp-steam 4.2s ease-in-out infinite;
+	}
+	#explorer > .pane-head::after { animation-delay: -2.1s; scale: -1 1; }
+
+	/* The projector and its cone of light hold still… */
+	#agent-pane::before, #agent-pane > .pane-head::before {
+		right: 14px;
+		bottom: var(--holo-y);
+		width: var(--holo);
+		aspect-ratio: 1;
+		background: url("/themes/art/hologram.webp") center / 100% 100% no-repeat;
+	}
+	#agent-pane::before { clip-path: inset(62% 0 0 0); }
+	/* …while the globe floats above it and glitches now and then. */
+	#agent-pane > .pane-head::before {
+		clip-path: inset(0 0 38% 0);
+		animation: cp-bob 3.2s ease-in-out infinite alternate, cp-holo 6s linear infinite;
+	}
+	#agent-pane > .pane-head::after {
+		--scan: calc(0.44 * var(--holo));
+		right: calc(14px + 0.272 * var(--holo));
+		bottom: calc(var(--holo-y) + 0.92 * var(--holo) - 2px);
+		width: calc(0.46 * var(--holo));
+		height: 2px;
+		background: linear-gradient(90deg, transparent, #b8f4ff 30%, #fff 50%, #b8f4ff 70%, transparent);
+		box-shadow: 0 0 6px #00e5ff;
+		opacity: 0;
+		animation: cp-scan 2.6s ease-in infinite;
+	}
 
 	/* ── omp console ───────────────────────────────────────────────────── */
 
@@ -214,9 +350,32 @@ html[data-theme="cyberpunk"] {
 
 	/* ── Start screen ──────────────────────────────────────────────────── */
 
-	.start h1 { color: #fff; font-size: 2.6rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; animation: cp-glitch 5s infinite; }
+	/* The neon street in the rain. */
+	.start { position: relative; }
+	.start::after {
+		content: "";
+		position: fixed;
+		inset: 0;
+		z-index: -2;
+		background:
+			radial-gradient(ellipse 36% 28% at 50% 52%, #05060fd9, #05060f8c 60%, transparent),
+			linear-gradient(#05060f59, #05060f59),
+			var(--painting) center 40% / cover;
+	}
+	.start::before {
+		content: "";
+		position: fixed;
+		inset: -400px -40% -100px;
+		z-index: -1;
+		background: var(--rain);
+		pointer-events: none;
+		animation: cp-rain 0.7s linear infinite;
+		will-change: transform;
+	}
+	.start h1 { color: #fff; font-size: 2.6rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: -1px 0 var(--accent-2), 1px 0 var(--accent); animation: cp-glitch 5s infinite; }
+	.lead { color: #d6f6ff; text-shadow: 0 1px 3px #000; }
 	.recent h2 { color: var(--accent-2); letter-spacing: 0.2em; }
-	.recent-item { background: #0b0d1ecc; border-left: 3px solid var(--accent); }
+	.recent-item { background: #0b0d1ee6; border-left: 3px solid var(--accent); backdrop-filter: blur(4px); }
 	.recent-item:hover { background: #00e5ff12; border-color: var(--accent); box-shadow: 0 0 18px #00e5ff33; }
 	.recent-item b { color: var(--accent); letter-spacing: 0.06em; }
 	.recent-item span { font-family: var(--font-mono); font-size: 0.72rem; }
@@ -225,6 +384,7 @@ html[data-theme="cyberpunk"] {
 	.toast.error { background: #1a0510; color: var(--danger); border-color: var(--danger); box-shadow: 0 0 20px #ff386044; }
 
 	@media (prefers-reduced-motion: reduce) {
-		.app-name, .start h1, .dot:is(.starting, .working, .attention) { animation: none; }
+		.app-name, .start h1, .dot:is(.starting, .working, .attention), .editor-empty::before, .start::before, #agent-pane > .pane-head::before { animation: none; }
+		#explorer > .pane-head::before, #explorer > .pane-head::after, #agent-pane > .pane-head::after { display: none; }
 	}
 }

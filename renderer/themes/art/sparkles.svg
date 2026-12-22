@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="300" viewBox="0 0 320 300">
+	<!--
+		Neon motes for the Synthwave theme, one tile of a pattern that repeats every 320 by 300
+		pixels. The theme slides the tiled layer up 300px per loop, so it never jumps.
+	-->
+	<defs>
+		<radialGradient id="pink"><stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#ff7edb"/><stop offset="1" stop-color="#ff3ea5" stop-opacity="0"/></radialGradient>
+		<radialGradient id="cyan"><stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#7ffcfa"/><stop offset="1" stop-color="#36f9f6" stop-opacity="0"/></radialGradient>
+		<radialGradient id="gold"><stop offset="0" stop-color="#fff"/><stop offset="0.3" stop-color="#fede5d"/><stop offset="1" stop-color="#ff8b39" stop-opacity="0"/></radialGradient>
+	</defs>
+	<circle cx="24" cy="30" r="5" fill="url(#pink)" opacity="0.9"/>
+	<circle cx="178" cy="12" r="3.5" fill="url(#cyan)" opacity="0.7"/>
+	<circle cx="270" cy="62" r="6" fill="url(#gold)" opacity="0.75"/>
+	<circle cx="110" cy="88" r="4" fill="url(#cyan)" opacity="0.85"/>
+	<circle cx="222" cy="134" r="5" fill="url(#pink)" opacity="0.8"/>
+	<circle cx="52" cy="160" r="3.5" fill="url(#gold)" opacity="0.65"/>
+	<circle cx="150" cy="198" r="6" fill="url(#pink)" opacity="0.7"/>
+	<circle cx="296" cy="214" r="4" fill="url(#cyan)" opacity="0.8"/>
+	<circle cx="84" cy="252" r="5" fill="url(#cyan)" opacity="0.75"/>
+	<circle cx="214" cy="280" r="3.5" fill="url(#gold)" opacity="0.7"/>
+</svg>

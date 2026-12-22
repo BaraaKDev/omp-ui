@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" viewBox="0 0 200 300">
+	<!--
+		Rain for the Cyberpunk theme, one tile of a pattern that repeats every 200 by 300 pixels.
+		The theme tilts the tiled layer and slides it 300px along the streaks per loop, so it never jumps.
+	-->
+	<defs>
+		<linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#b8f4ff" stop-opacity="0"/>
+			<stop offset="1" stop-color="#d6f9ff"/>
+		</linearGradient>
+	</defs>
+	<g fill="url(#drop)">
+		<rect x="12" y="8" width="1.2" height="34" opacity="0.5"/>
+		<rect x="58" y="62" width="1" height="22" opacity="0.35"/>
+		<rect x="96" y="18" width="1.4" height="46" opacity="0.55"/>
+		<rect x="141" y="96" width="1" height="28" opacity="0.4"/>
+		<rect x="183" y="30" width="1.2" height="38" opacity="0.45"/>
+		<rect x="31" y="128" width="1.4" height="44" opacity="0.5"/>
+		<rect x="77" y="168" width="1" height="24" opacity="0.35"/>
+		<rect x="118" y="150" width="1.2" height="36" opacity="0.5"/>
+		<rect x="164" y="196" width="1.4" height="42" opacity="0.55"/>
+		<rect x="8" y="230" width="1" height="26" opacity="0.4"/>
+		<rect x="52" y="242" width="1.2" height="40" opacity="0.45"/>
+		<rect x="104" y="226" width="1" height="20" opacity="0.35"/>
+		<rect x="132" y="258" width="1.2" height="32" opacity="0.5"/>
+		<rect x="190" y="132" width="1" height="24" opacity="0.4"/>
+	</g>
+</svg>
