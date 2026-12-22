@@ -1,8 +1,9 @@
 /*
  * Cozy Cabin: a log cabin in the Alaskan winter. Night blue outside, lamplight and woodstove amber
  * inside, buffalo plaid, snow falling under the northern lights, soft serif headings and rounded
- * corners. The painting (themes/art/cozy-cabin.jpg) is shown on the start screen, behind the empty
- * editor and on this theme's card. Values the app reads from script are plain hex.
+ * corners. Two paintings in themes/art: the cabin outside (start screen and this theme's card) and
+ * the fireside inside (behind the empty editor, with cozy-cabin-hearth.svg making the fire flicker
+ * and the coffee steam). Values the app reads from script are plain hex.
  */
 
 @font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2"); }
@@ -81,6 +82,7 @@
 html[data-theme="cozy-cabin"] {
 	/* Shared looks. */
 	--painting: url("/themes/art/cozy-cabin.jpg");
+	--fireside: url("/themes/art/cozy-cabin-inside.jpg");
 	--lamplight: linear-gradient(180deg, #f6b763, #e38b35);
 	--aurora: linear-gradient(90deg, #6fe0b2, #4fb3d9 45%, #b48cf0);
 	/*
@@ -156,25 +158,40 @@ html[data-theme="cozy-cabin"] {
 	.tab-close:hover { background: #f0a14a33; }
 	.keys dt { background: #0b121ccc; border-color: #f0a14a77; color: var(--titlebar-text); }
 
-	/* With no file open, the editor looks out of the window: the cabin under the aurora, with snow falling. */
+	/*
+	 * With no file open, the editor is the fireside inside the cabin: the fire flickers and the coffee
+	 * steams. The painting always spans the full width, so the fireplace on the left and the mug on
+	 * the right stay in view however tall or wide the editor is. A tall editor shows dark timber
+	 * above it; in a wide, short one the painting slides down until the band from the fire to the
+	 * mug (around 64% of its height) is centred. The moving light (::after) uses the same box, so it
+	 * stays on the fire and the mug.
+	 */
 	.editor-empty {
 		position: relative;
 		overflow: hidden;
 		isolation: isolate;
-		background:
-			radial-gradient(ellipse 50% 42% at 50% 46%, #0e1622e6, #0e1622b3 60%, #0e162259),
-			var(--painting) center 62% / cover;
-		color: #c6d2e0;
+		container-type: size;
+		background: linear-gradient(180deg, #0e1622, #1a120d);
+		color: #d4dde8;
 	}
-	.editor-empty::before {
+	.editor-empty::before, .editor-empty::after {
 		content: "";
 		position: absolute;
-		inset: -240px 0 0;
+		/* The painting is 3:2, so its height is 66.667cqw. */
+		inset: auto 0 min(0px, 50cqh - 0.36 * 66.667cqw);
+		aspect-ratio: 3 / 2;
 		z-index: -1;
-		background: var(--snow);
 		pointer-events: none;
-		animation: cc-snow 14s linear infinite;
-		will-change: transform;
+	}
+	.editor-empty::before {
+		background:
+			radial-gradient(ellipse 46% 40% at 50% 46%, #0e1622d9, #0e16228c 60%, #0e162226),
+			var(--fireside) 0 0 / 100% 100%;
+		mask-image: linear-gradient(transparent, #000 22%);
+	}
+	.editor-empty::after {
+		background: url("/themes/art/cozy-cabin-hearth.svg") 0 0 / 100% 100%;
+		mix-blend-mode: screen;
 	}
 
 	/* ── omp console ───────────────────────────────────────────────────── */
@@ -278,6 +295,7 @@ html[data-theme="cozy-cabin"] {
 	.toast.error { background: #2a1012; color: var(--danger); border-color: var(--danger); }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention) { animation: none; }
+		.start::before, .dot:is(.starting, .working, .attention) { animation: none; }
+		.editor-empty::after { display: none; }
 	}
 }

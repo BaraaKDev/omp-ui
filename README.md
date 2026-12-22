@@ -100,4 +100,4 @@ install.ps1     Installs the build for the current user
 
 ## License
 
-[MIT](LICENSE). Bundled fonts are under the SIL Open Font License (see `renderer/fonts`). The Monaco editor is under the MIT License. The Cozy Cabin painting (`renderer/themes/art/cozy-cabin.jpg`) was made for this project with OpenAI's GPT Image.
+[MIT](LICENSE). Bundled fonts are under the SIL Open Font License (see `renderer/fonts`). The Monaco editor is under the MIT License. The Cozy Cabin paintings (`renderer/themes/art`) were made for this project with OpenAI's GPT Image.
