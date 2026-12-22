@@ -1,0 +1,283 @@
+/*
+ * Cozy Cabin: a log cabin in the Alaskan winter. Night blue outside, lamplight and woodstove amber
+ * inside, buffalo plaid, snow falling under the northern lights, soft serif headings and rounded
+ * corners. The painting (themes/art/cozy-cabin.jpg) is shown on the start screen, behind the empty
+ * editor and on this theme's card. Values the app reads from script are plain hex.
+ */
+
+@font-face { font-family: "Fraunces"; font-weight: 600; font-display: swap; src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-weight: 700; font-display: swap; src: url("/fonts/fraunces-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 400; font-display: swap; src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 600; font-display: swap; src: url("/fonts/nunito-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 700; font-display: swap; src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2"); }
+
+[data-theme="cozy-cabin"] {
+	--bg: #0e1622;
+	--surface: #142031;
+	--surface-2: #1c2a3e;
+	--border: #2e3f57;
+	--text: #edf2f8;
+	--muted: #95a5ba;
+	--accent: #f0a14a;
+	--accent-2: #6fe0b2;
+	--accent-3: #9cc8f0;
+	--accent-text: #1d1206;
+	--accent-soft: #f0a14a24;
+	--ok: #7fd49a;
+	--warn: #f2c25b;
+	--warn-soft: #f2c25b17;
+	--danger: #f2706a;
+	--danger-soft: #f2706a24;
+	--code-bg: #0b121c;
+	--editor-bg: #101a28;
+	--editor-line: #f0a14a0d;
+	--editor-selection: #9cc8f033;
+	--selection: #f0a14a55;
+	--bubble-bg: linear-gradient(135deg, #f0a14a30, #6fe0b214);
+	--titlebar-bg: #0b121c;
+	--titlebar-text: #f3c98b;
+	/* Buffalo plaid: red and black check. */
+	--statusbar-bg:
+		repeating-linear-gradient(90deg, transparent 0 14px, #0000005c 14px 28px),
+		repeating-linear-gradient(180deg, #a3302a 0 11px, #6a1c18 11px 22px);
+	--statusbar-text: #fff4e6;
+	--shadow: 0 0 0 1px #f0a14a33, 0 24px 60px #02060dcc;
+	/* The northern lights above, the glow of the cabin windows below. */
+	--backdrop:
+		radial-gradient(ellipse 75% 40% at 35% 0%, #6fe0b21a, transparent 70%),
+		radial-gradient(ellipse 55% 30% at 75% 0%, #4fb3d914, transparent 70%),
+		radial-gradient(ellipse 70% 35% at 50% 100%, #f0a14a12, transparent 70%),
+		linear-gradient(180deg, #111b2a, #0c141f);
+
+	--syn-keyword: #ff9e64;
+	--syn-string: #a6dba0;
+	--syn-number: #f2c25b;
+	--syn-comment: #6f819a;
+	--syn-function: #8fc8ff;
+	--syn-type: #d7a6f0;
+
+	--radius-s: 5px;
+	--radius-m: 8px;
+	--radius-l: 12px;
+	--radius-pill: 999px;
+	--radius-bubble: 14px 14px 4px 14px;
+	--font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+	--font-display: "Fraunces", Georgia, serif;
+}
+
+/* How this theme's card looks in the picker, whichever theme is active: the painting, dimmed. */
+.theme-card[data-theme="cozy-cabin"] {
+	background:
+		linear-gradient(180deg, #0e162266, #0e1622cc 55%, #0e1622eb),
+		url("/themes/art/cozy-cabin.jpg") center 75% / cover;
+}
+.theme-card[data-theme="cozy-cabin"] b { color: #f3c98b; font-family: "Fraunces", Georgia, serif; font-weight: 700; text-shadow: 0 0 14px #f0a14a66; }
+.theme-card[data-theme="cozy-cabin"] .theme-current { color: var(--accent-2); }
+.theme-card[data-theme="cozy-cabin"] .mini-status { background: #a3302a; }
+
+@keyframes cc-snow { to { transform: translateY(240px); } }
+@keyframes cc-flicker { 40% { opacity: 0.7; } 60% { opacity: 1; } 80% { opacity: 0.8; } }
+
+html[data-theme="cozy-cabin"] {
+	/* Shared looks. */
+	--painting: url("/themes/art/cozy-cabin.jpg");
+	--lamplight: linear-gradient(180deg, #f6b763, #e38b35);
+	--aurora: linear-gradient(90deg, #6fe0b2, #4fb3d9 45%, #b48cf0);
+	/*
+	 * Snowflakes: one flake per layer, each layer a different tile width and height in the tile so
+	 * the flakes don't line up. Every tile is 240px tall, so falling 240px loops without a seam.
+	 */
+	--snow:
+		radial-gradient(circle at 30px 12px, #ffffffcc 1.6px, transparent 2.4px) 0 0 / 190px 240px,
+		radial-gradient(circle at 150px 47px, #ffffffa6 1.2px, transparent 2px) 0 0 / 230px 240px,
+		radial-gradient(circle at 90px 83px, #ffffff8c 1px, transparent 1.7px) 0 0 / 170px 240px,
+		radial-gradient(circle at 40px 118px, #ffffffb3 1.4px, transparent 2.1px) 0 0 / 130px 240px,
+		radial-gradient(circle at 180px 151px, #ffffff80 0.9px, transparent 1.5px) 0 0 / 210px 240px,
+		radial-gradient(circle at 110px 189px, #ffffff99 1.3px, transparent 2px) 0 0 / 150px 240px,
+		radial-gradient(circle at 220px 214px, #ffffffbf 1.5px, transparent 2.2px) 0 0 / 270px 240px,
+		radial-gradient(circle at 60px 233px, #ffffff73 0.8px, transparent 1.4px) 0 0 / 110px 240px,
+		radial-gradient(circle at 15px 66px, #ffffff8c 1.1px, transparent 1.8px) 0 0 / 250px 240px;
+
+	.app-name, .editor-empty h2, .agent-empty h2, dialog h2, .start h1 {
+		font-family: var(--font-display);
+		font-weight: 700;
+		color: var(--titlebar-text);
+		text-shadow: 0 0 18px #f0a14a4d;
+	}
+
+	/* Soft lamplight instead of the neon glow the other decorated themes use. */
+	.dot, .dots i { box-shadow: 0 0 8px currentColor; }
+	.state.done, .state.error { text-shadow: none; }
+	.splitter:hover, .splitter.dragging { box-shadow: none; background: #f0a14a55; }
+
+	/* ── Controls ──────────────────────────────────────────────────────── */
+
+	.btn { background: #1c2a3ecc; transition: color 0.15s, border-color 0.15s, background 0.15s; }
+	.btn:hover:not(:disabled) { background: #f0a14a14; border-color: var(--accent); color: var(--titlebar-text); }
+	.btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+	.btn.primary { border-color: #f6c27e66; background: var(--lamplight); color: var(--accent-text); font-weight: 700; box-shadow: inset 0 1px 0 #ffffff40, 0 0 16px #f0a14a33; }
+	.btn.primary:hover:not(:disabled) { background: var(--lamplight); border-color: #ffd9a3; color: var(--accent-text); filter: brightness(1.08); }
+	.btn.danger { background: transparent; color: var(--danger); }
+	.btn.danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #1d0a09; }
+	.btn.danger-ghost { background: none; }
+	.btn.danger-ghost:hover:not(:disabled) { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+	.icon-btn:hover, .text-btn:hover { background: #f0a14a1a; color: var(--titlebar-text); }
+
+	input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+	/* ── Title bar and status bar ──────────────────────────────────────── */
+
+	/* The northern lights, as a thin ribbon under the title bar. */
+	#titlebar { border-bottom: 2px solid transparent; border-image: var(--aurora) 1; }
+	.app-mark { color: var(--accent); }
+	.title-btn:hover { background: #f0a14a1a; color: var(--titlebar-text); }
+	#statusbar { text-shadow: 0 1px 2px #000000b3; box-shadow: inset 0 1px 0 #ffffff1f; }
+
+	/* ── Panes ─────────────────────────────────────────────────────────── */
+
+	/* Pane headers are a log wall: warm timber with faint grain. */
+	.pane-head {
+		background:
+			repeating-linear-gradient(180deg, #ffffff06 0 1px, transparent 1px 6px),
+			linear-gradient(180deg, #33261c, #261c15);
+		border-bottom-color: #4a3727;
+	}
+	.pane-title { color: var(--titlebar-text); font-weight: 700; letter-spacing: 0.08em; }
+
+	.tree-row:hover { background: #f0a14a12; }
+	.tree-row.active { background: linear-gradient(90deg, #f0a14a2e, #f0a14a0a 70%, transparent); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+	.tree-name.folder { color: var(--titlebar-text); }
+	.chevron { color: var(--accent); }
+
+	/* ── Editor ────────────────────────────────────────────────────────── */
+
+	.tab { font-family: var(--font-ui); }
+	.tab.active { color: #fff; box-shadow: inset 0 -2px 0 var(--accent); }
+	.tab-close:hover { background: #f0a14a33; }
+	.keys dt { background: #0b121ccc; border-color: #f0a14a77; color: var(--titlebar-text); }
+
+	/* With no file open, the editor looks out of the window: the cabin under the aurora, with snow falling. */
+	.editor-empty {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		background:
+			radial-gradient(ellipse 50% 42% at 50% 46%, #0e1622e6, #0e1622b3 60%, #0e162259),
+			var(--painting) center 62% / cover;
+		color: #c6d2e0;
+	}
+	.editor-empty::before {
+		content: "";
+		position: absolute;
+		inset: -240px 0 0;
+		z-index: -1;
+		background: var(--snow);
+		pointer-events: none;
+		animation: cc-snow 14s linear infinite;
+		will-change: transform;
+	}
+
+	/* ── omp console ───────────────────────────────────────────────────── */
+
+	#term-log { color: #dbe4ef; }
+	.term-prompt { color: var(--accent); }
+	#term-form { border-top-color: #f0a14a44; }
+	#term-input { color: var(--text); caret-color: var(--accent); }
+
+	/* ── Agent panel ───────────────────────────────────────────────────── */
+
+	.agent-card { background: #142031e6; }
+	.agent-card:hover { border-color: #f0a14a77; }
+	.agent-card.selected { background: linear-gradient(90deg, #f0a14a29, #f0a14a08 70%, transparent), #142031; border-color: #f0a14a88; box-shadow: inset 3px 0 0 var(--accent); }
+	.agent-card-name { color: #fff; font-weight: 700; }
+	.agent-card-meta { color: #b3c0d1; }
+	.agent-card-new { background: var(--lamplight); }
+	.dot.starting, .dot.working { animation: cc-flicker 1.6s ease-in-out infinite; }
+	.dot.attention { animation: cc-flicker 0.8s ease-in-out infinite; }
+
+	.helper-transcript .msg-user { border: 1px solid #f0a14a44; }
+	.msg-user .attached { color: var(--titlebar-text); font-size: 0.8rem; font-weight: 700; }
+	.md h1, .md h2, .md h3 { font-family: var(--font-display); font-weight: 700; color: var(--titlebar-text); }
+	.md h1 { font-size: 1.2rem; } .md h2 { font-size: 1.1rem; } .md h3 { font-size: 1rem; }
+	.md a { color: #ffbb73; }
+	.md code { background: #f0a14a1f; color: #ffc98f; }
+	.md blockquote { border-left-color: var(--accent-2); }
+	.md th { background: #f0a14a14; color: var(--titlebar-text); }
+	pre.code { box-shadow: inset 3px 0 0 var(--accent); }
+	.copy { background: var(--surface-2); color: var(--titlebar-text); }
+
+	details.block { background: #142031e6; }
+	details.block[open] { border-color: #f0a14a66; }
+	details.thinking { border-color: #6fe0b255; }
+	details.thinking .title { color: var(--accent-2); }
+	.open-file { background: transparent; border-color: #f0a14a88; color: var(--titlebar-text); }
+	.open-file:hover { background: #f0a14a1f; }
+	.picture:hover, .picture:focus-visible { border-color: var(--accent); box-shadow: 0 0 14px #f0a14a40; }
+
+	.notice.output { color: #dbe4ef; border-left: 3px solid var(--accent-2); }
+	.working { color: var(--titlebar-text); font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; }
+	.dots i { background: var(--accent); }
+	.dots i:nth-child(2) { background: var(--accent-2); }
+	.dots i:nth-child(3) { background: var(--accent-3); }
+
+	.request { background: #261d12; }
+	.request .kicker { font-family: var(--font-display); }
+
+	.sub-cat { color: var(--accent-2); font-weight: 700; letter-spacing: 0.08em; }
+	.run-summary { border-color: #f0a14a55; }
+	.run-summary .stat { background: linear-gradient(180deg, #1c2a3e, #16233a); box-shadow: inset 0 1px 0 #f0a14a22; }
+	.run-summary .stat b { color: var(--titlebar-text); font-family: var(--font-display); }
+
+	.context-chip b { color: var(--titlebar-text); }
+
+	/* ── Dialogs and lists ─────────────────────────────────────────────── */
+
+	/* A cabin window: a timber frame with a warm inner edge. */
+	dialog { border: 2px solid #5a4230; background: linear-gradient(180deg, #1a2638, var(--surface) 40%); box-shadow: inset 0 0 0 1px #f0a14a33, var(--shadow); }
+	dialog::backdrop { background: #050a12cc; backdrop-filter: blur(3px); }
+	.field > label, .field > .label { color: var(--titlebar-text); font-weight: 700; }
+	.choice:has(input:checked) { background: #f0a14a1f; border-color: var(--accent); }
+	.segmented input:checked + span { background: var(--lamplight); border-color: transparent; color: var(--accent-text); }
+	.model-group { color: var(--accent-2); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; }
+	.model-item:hover { background: #f0a14a12; }
+	.model-item.selected { color: var(--titlebar-text); box-shadow: inset 3px 0 0 var(--accent); }
+	.popover { border-color: #f0a14a88; }
+	.theme-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px #f0a14a33; }
+
+	/* ── Start screen: the cabin under the northern lights, with snow falling ── */
+
+	.start { position: relative; }
+	.start::after {
+		content: "";
+		position: fixed;
+		inset: 0;
+		z-index: -2;
+		background:
+			radial-gradient(ellipse 42% 46% at 50% 44%, #0b1220d9, #0b122066 70%, transparent),
+			linear-gradient(180deg, #0b122066, transparent 30%),
+			var(--painting) center 70% / cover;
+	}
+	.start::before {
+		content: "";
+		position: fixed;
+		inset: -240px 0 0;
+		z-index: -1;
+		background: var(--snow);
+		pointer-events: none;
+		animation: cc-snow 14s linear infinite;
+		will-change: transform;
+	}
+	.start h1 { font-size: 3rem; text-shadow: 0 2px 0 #3a2410, 0 0 28px #f0a14a66; }
+	.lead { color: #d6e0ec; text-shadow: 0 1px 2px #000000b3; }
+	.recent h2 { color: var(--titlebar-text); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; }
+	.recent-item { background: #142031d9; backdrop-filter: blur(4px); }
+	.recent-item:hover { background: #1c2a3ef2; border-color: var(--accent); }
+	.recent-item b { color: var(--titlebar-text); }
+
+	.toast { background: var(--surface); color: var(--text); border: 1px solid var(--accent); }
+	.toast.error { background: #2a1012; color: var(--danger); border-color: var(--danger); }
+
+	@media (prefers-reduced-motion: reduce) {
+		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention) { animation: none; }
+	}
+}

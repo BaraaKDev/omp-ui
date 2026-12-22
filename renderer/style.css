@@ -729,22 +729,22 @@ dialog form, .theme-dialog { display: grid; gap: 16px; }
 .toast { background: var(--text); color: var(--bg); border-radius: var(--radius-m); padding: 10px 14px; box-shadow: var(--shadow); white-space: pre-wrap; overflow-wrap: anywhere; }
 .toast.error { background: var(--danger); color: #fff; }
 
-/* ── Shared styling for the decorated themes (Cyberpunk, Synthwave, Feudal Japan) ── */
+/* ── Shared styling for the decorated themes (Cyberpunk, Synthwave, Feudal Japan, Cozy Cabin) ── */
 
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: italic; font-display: swap; src: url("/fonts/jetbrains-mono-latin-400-italic.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap; src: url("/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
 
-[data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"] {
+[data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"], [data-theme="cozy-cabin"] {
 	color-scheme: dark;
 	--font-mono: "JetBrains Mono", Consolas, monospace;
 	--font-editor: var(--font-mono);
 	--ui-weight: 500;
 }
 .theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"]) { background: var(--backdrop); }
-.theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"]) .mini .sel { background: var(--accent-2); }
+.theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"], [data-theme="cozy-cabin"]) .mini .sel { background: var(--accent-2); }
 
-html:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"]) {
+html:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"], [data-theme="cozy-cabin"]) {
 	::-webkit-scrollbar { width: 10px; height: 10px; }
 	::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 	::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid transparent; border-radius: var(--radius-pill); background-clip: content-box; }

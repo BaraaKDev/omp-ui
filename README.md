@@ -12,7 +12,7 @@ It gives you:
 - **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did.
 - **Process summary**: after each completed agent run, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
 - Conversations, drafts and summaries are saved automatically. Unfinished work can be resumed after a restart.
-- Five themes: Basic Dark, Basic Light, Cyberpunk, Synthwave and Feudal Japan.
+- Six themes: Basic Dark, Basic Light, Cyberpunk, Synthwave, Feudal Japan and Cozy Cabin.
 
 ## Screenshots
 
@@ -34,7 +34,7 @@ It gives you:
 
 **Themes.** Switch looks at any time with Ctrl+Shift+T.
 
-![The theme picker with Basic Dark, Basic Light, Cyberpunk, Synthwave and Feudal Japan, shown in the Feudal Japan theme](docs/screenshots/themes.png)
+![The theme picker with Basic Dark, Basic Light, Cyberpunk, Synthwave, Feudal Japan and Cozy Cabin, shown in the Cozy Cabin theme](docs/screenshots/themes.png)
 
 ## Requirements
 
@@ -100,4 +100,4 @@ install.ps1     Installs the build for the current user
 
 ## License
 
-[MIT](LICENSE). Bundled fonts are under the SIL Open Font License (see `renderer/fonts`). The Monaco editor is under the MIT License.
+[MIT](LICENSE). Bundled fonts are under the SIL Open Font License (see `renderer/fonts`). The Monaco editor is under the MIT License. The Cozy Cabin painting (`renderer/themes/art/cozy-cabin.jpg`) was made for this project with OpenAI's GPT Image.

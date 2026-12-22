@@ -52,6 +52,14 @@ const THEMES = [
 		editorBase: "vs-dark",
 		editorFromTokens: true,
 	},
+	{
+		id: "cozy-cabin",
+		name: "Cozy Cabin",
+		blurb: "A log cabin in the Alaskan winter. Lamplight, buffalo plaid and snow falling under the northern lights.",
+		dark: true,
+		editorBase: "vs-dark",
+		editorFromTokens: true,
+	},
 ];
 
 const findTheme = id => THEMES.find(theme => theme.id === id);
