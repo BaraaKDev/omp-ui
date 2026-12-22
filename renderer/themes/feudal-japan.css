@@ -1,6 +1,10 @@
 /*
  * Feudal Japan: a castle hall at dusk. Black lacquer and dark wood, vermilion like a torii gate,
- * gold leaf, seigaiha waves, Mincho lettering and crisp, nearly square corners.
+ * gold leaf, Mincho lettering and crisp, nearly square corners. A painting of a pagoda, Mount Fuji
+ * and a torii in the lake at sunset (themes/art/feudal-japan.jpg) fills the start screen, sits
+ * behind the empty editor and shows on this theme's card, with cherry blossom petals falling over
+ * it. A bowl of matcha (art/matcha.webp) steams at the bottom of the files, and a stone lantern
+ * (art/lantern.webp) glows at the bottom of the agents with fireflies around it.
  * Tokens first (they also colour this theme's card in the picker), then the rules that reshape
  * the app when it is the active theme. Values the app reads from script are plain hex.
  */
@@ -70,24 +74,54 @@
 }
 .theme-card[data-theme="feudal-japan"] .theme-current { color: var(--accent); -webkit-text-fill-color: var(--accent); }
 .theme-card[data-theme="feudal-japan"] .mini-title { box-shadow: inset 0 -1px 0 #d8b25c88; }
+/* The painting, dimmed so the name and description stay readable. */
+.theme-card[data-theme="feudal-japan"] {
+	background:
+		linear-gradient(180deg, #15100d66, #15100dcc 55%, #15100dee),
+		url("/themes/art/feudal-japan.jpg") center 60% / cover;
+}
 
-@keyframes fj-tide { to { background-position-x: 120px; } }
 @keyframes fj-ember { 50% { opacity: 0.45; } }
+/* Petals fall one tile (260px) per loop, so it repeats without a seam; a slow sway on top. */
+@keyframes fj-fall { to { transform: translateY(260px); } }
+@keyframes fj-sway { from { translate: -14px 0; } to { translate: 14px 0; } }
+@keyframes fj-steam {
+	0% { opacity: 0; transform: translateY(14%) scale(0.8, 0.7); }
+	35% { opacity: 0.7; }
+	70% { transform: translateY(-14%) scale(1.05, 1); }
+	100% { opacity: 0; transform: translateY(-30%) scale(1.15, 1.1); }
+}
+@keyframes fj-candle {
+	0%, 100% { opacity: 0.7; }
+	18% { opacity: 0.95; }
+	33% { opacity: 0.75; }
+	51% { opacity: 1; }
+	67% { opacity: 0.8; }
+	84% { opacity: 0.92; }
+}
+/* Same beat as fj-candle, so the lantern brightens with its glow. */
+@keyframes fj-candlelight {
+	0%, 100% { filter: brightness(0.94); }
+	18% { filter: brightness(1.08); }
+	33% { filter: brightness(0.97); }
+	51% { filter: brightness(1.14); }
+	67% { filter: brightness(1); }
+	84% { filter: brightness(1.06); }
+}
+@keyframes fj-fireflies {
+	0% { opacity: 0; transform: translate(0, 10%); }
+	30% { opacity: 1; }
+	70% { opacity: 0.8; }
+	100% { opacity: 0; transform: translate(6%, -26%); }
+}
 
 html[data-theme="feudal-japan"] {
 	/* Shared looks. */
 	--gold-leaf: linear-gradient(180deg, #f6e2a4 8%, #e3c06a 45%, #c09440 70%, #8f6a2a 100%);
 	--vermilion: linear-gradient(180deg, #d84a33, #b5321f);
-	/* Seigaiha, the blue ocean waves: rings of indigo on lacquer, row over row. */
-	--wave-ink: #15100d;
-	--wave-line: #3f6188;
-	--seigaiha:
-		radial-gradient(circle at 100% 150%, var(--wave-ink) 24%, var(--wave-line) 24% 28%, var(--wave-ink) 28% 36%, var(--wave-line) 36% 40%, transparent 40%) 0 0 / 80px 40px,
-		radial-gradient(circle at 0 150%, var(--wave-ink) 24%, var(--wave-line) 24% 28%, var(--wave-ink) 28% 36%, var(--wave-line) 36% 40%, transparent 40%) 0 0 / 80px 40px,
-		radial-gradient(circle at 50% 100%, var(--wave-line) 10%, var(--wave-ink) 10% 23%, var(--wave-line) 23% 30%, var(--wave-ink) 30% 43%, var(--wave-line) 43% 50%, var(--wave-ink) 50% 63%, var(--wave-line) 63% 71%, transparent 71%) 0 0 / 80px 40px,
-		radial-gradient(circle at 100% 50%, var(--wave-line) 5%, var(--wave-ink) 5% 15%, var(--wave-line) 15% 20%, var(--wave-ink) 20% 29%, var(--wave-line) 29% 34%, var(--wave-ink) 34% 44%, var(--wave-line) 44% 49%, transparent 49%) 0 0 / 80px 40px,
-		radial-gradient(circle at 0 50%, var(--wave-line) 5%, var(--wave-ink) 5% 15%, var(--wave-line) 15% 20%, var(--wave-ink) 20% 29%, var(--wave-line) 29% 34%, var(--wave-ink) 34% 44%, var(--wave-line) 44% 49%, transparent 49%) 0 0 / 80px 40px,
-		var(--wave-ink);
+	--painting: url("/themes/art/feudal-japan.jpg");
+	/* Cherry blossom petals: a 300 × 260 tile, falling one tile height per loop. */
+	--petals: url("/themes/art/petals.svg") 0 0 / 300px 260px;
 
 	.app-name, .editor-empty h2, .agent-empty h2, dialog h2, .start h1 {
 		background: var(--gold-leaf);
@@ -143,18 +177,120 @@ html[data-theme="feudal-japan"] {
 	.tab-close:hover { background: #d2452f33; }
 	.keys dt { background: transparent; border-color: #d8b25c88; color: var(--titlebar-text); }
 
-	/* With no file open the editor shows the sea: seigaiha waves rolling in under the hall. */
-	.editor-empty { position: relative; overflow: hidden; isolation: isolate; }
+	/* With no file open, the editor shows the painting, with cherry blossom petals drifting down. */
+	.editor-empty {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		background:
+			radial-gradient(ellipse 50% 42% at 50% 46%, #15100de0, #15100da6 60%, #15100d4d),
+			var(--painting) center 58% / cover;
+		color: #e0d3bb;
+	}
 	.editor-empty::before {
 		content: "";
 		position: absolute;
-		inset: auto 0 0;
-		height: 34%;
+		inset: -260px -20px 0;
 		z-index: -1;
-		background: var(--seigaiha);
-		opacity: 0.5;
-		mask-image: linear-gradient(transparent, #000 75%);
-		animation: fj-tide 18s linear infinite;
+		background: var(--petals);
+		pointer-events: none;
+		animation: fj-fall 18s linear infinite, fj-sway 5s ease-in-out infinite alternate;
+		will-change: transform;
+	}
+
+	/*
+	 * ── Corners: a bowl of matcha under the files, a stone lantern under the agents ──
+	 * Each corner is four layers: the pane's ::before, its head's ::before and ::after (the head is
+	 * not positioned, so these are placed in the pane too) and the pane's ::after, painted in that
+	 * order behind the pane's contents. All are sized in cqw of the pane, so they stay together at
+	 * any pane width, and move by transform, opacity and filter only, which the compositor animates
+	 * without repainting the pane.
+	 */
+	#explorer, #agent-pane { container-type: inline-size; isolation: isolate; }
+	#explorer { --tea: min(170px, 80cqw); }
+	#agent-pane { --lamp: min(240px, 60cqw); }
+	:is(#explorer, #agent-pane)::before, :is(#explorer, #agent-pane)::after,
+	:is(#explorer, #agent-pane) > .pane-head::before, :is(#explorer, #agent-pane) > .pane-head::after {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	/* Behind the tea, a round window (marumado) looking out on Mount Fuji at sunset. */
+	#explorer::before {
+		left: calc(10px + 0.11 * var(--tea));
+		bottom: calc(10px + 0.25 * var(--tea));
+		width: calc(0.78 * var(--tea));
+		aspect-ratio: 1;
+		box-sizing: border-box;
+		border: 5px solid #2a1c14;
+		border-radius: 50%;
+		background: var(--painting) 47% 52% / 330% auto;
+		box-shadow: 0 0 0 1px #d8b25c66, inset 0 0 0 1px #d8b25c55, inset 0 0 14px #0a0706b3, 0 8px 18px #0a0706b3;
+	}
+	#explorer > .pane-head::before {
+		left: 10px;
+		bottom: 10px;
+		width: var(--tea);
+		aspect-ratio: 1;
+		background: url("/themes/art/matcha.webp") center / 100% 100% no-repeat;
+	}
+	/* Steam from the tea: two sets of wisps taking turns. */
+	#explorer > .pane-head::after, #explorer::after {
+		left: calc(10px + 0.265 * var(--tea));
+		bottom: calc(10px + 0.55 * var(--tea));
+		width: calc(0.3 * var(--tea));
+		aspect-ratio: 100 / 125;
+		background: url("/themes/art/steam.svg") center / 100% 100% no-repeat;
+		transform-origin: 50% 100%;
+		opacity: 0;
+		animation: fj-steam 4.6s ease-in-out infinite;
+	}
+	#explorer::after { animation-delay: -2.3s; scale: -1 1; }
+
+	/* Candlelight from the lantern on the wall around it. */
+	#agent-pane::before {
+		right: calc(14px - 0.144 * var(--lamp));
+		bottom: calc(34px + 0.09 * var(--lamp));
+		width: calc(1.3 * var(--lamp));
+		height: calc(1.1 * var(--lamp));
+		background: radial-gradient(ellipse 50% 50%, #ffb04a80, #e3863a33 40%, transparent 78%);
+		animation: fj-candle 3.1s linear infinite;
+	}
+	/* The lantern, brightening and dimming with its candle. */
+	#agent-pane > .pane-head::before {
+		right: 14px;
+		bottom: 34px;
+		width: var(--lamp);
+		aspect-ratio: 1;
+		background: url("/themes/art/lantern.webp") center / 100% 100% no-repeat;
+		animation: fj-candlelight 3.1s linear infinite;
+	}
+	/* Fireflies drifting up around the lantern. Two scatterings take turns. */
+	#agent-pane::after, #agent-pane > .pane-head::after {
+		right: calc(14px + 0.04 * var(--lamp));
+		bottom: calc(34px + 0.22 * var(--lamp));
+		width: calc(0.92 * var(--lamp));
+		height: calc(0.8 * var(--lamp));
+		--fly: radial-gradient(circle, #f4ffc2 1.2px, #c8f07a99 2.4px, transparent 5px);
+		opacity: 0;
+		animation: fj-fireflies 6s ease-in-out infinite;
+	}
+	#agent-pane::after {
+		background:
+			var(--fly) 8% 78% / 12px 12px no-repeat,
+			var(--fly) 88% 62% / 12px 12px no-repeat,
+			var(--fly) 22% 30% / 12px 12px no-repeat,
+			var(--fly) 74% 18% / 12px 12px no-repeat;
+	}
+	#agent-pane > .pane-head::after {
+		background:
+			var(--fly) 92% 86% / 12px 12px no-repeat,
+			var(--fly) 14% 52% / 12px 12px no-repeat,
+			var(--fly) 80% 40% / 12px 12px no-repeat,
+			var(--fly) 30% 8% / 12px 12px no-repeat;
+		animation-delay: -3s;
 	}
 
 	/* ── omp console ───────────────────────────────────────────────────── */
@@ -223,34 +359,33 @@ html[data-theme="feudal-japan"] {
 	.popover { border-color: #d8b25c88; }
 	.theme-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent-2), 0 0 0 4px #d8b25c33; }
 
-	/* ── Start screen: a torii gate before Mount Fuji and the setting sun, over the waves ── */
+	/* ── Start screen: the pagoda, Mount Fuji and the torii at sunset, with petals falling ── */
 
 	.start { position: relative; }
-	.start::before {
-		content: "";
-		width: 240px;
-		aspect-ratio: 4 / 3;
-		flex: none;
-		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e8583c'/%3E%3Cstop offset='1' stop-color='%23a92a1a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='120' cy='74' r='60' fill='url(%23s)'/%3E%3Crect x='40' y='100' width='160' height='3' fill='%2315100d'/%3E%3Crect x='52' y='112' width='136' height='4' fill='%2315100d'/%3E%3Cpath d='M22 180 L100 104 Q120 92 140 104 L218 180 Z' fill='%23382b23'/%3E%3Cpath d='M100 104 Q120 92 140 104 L131 113 L124 107 L117 115 L110 107 Z' fill='%23efe5d0'/%3E%3Cpath d='M24 34 Q120 52 216 34 L212 45 Q120 63 28 45 Z' fill='%230b0806'/%3E%3Crect x='42' y='52' width='156' height='7' fill='%230b0806'/%3E%3Crect x='114' y='58' width='12' height='22' fill='%230b0806'/%3E%3Crect x='36' y='80' width='168' height='9' fill='%230b0806'/%3E%3Cpath d='M68 58 L80 58 L84 180 L62 180 Z M160 58 L172 58 L178 180 L156 180 Z' fill='%230b0806'/%3E%3C/svg%3E") center / contain no-repeat;
-		filter: drop-shadow(0 0 24px #d2452f40);
-		mask-image: linear-gradient(#000 78%, transparent);
-		margin-bottom: 2px;
-	}
 	.start::after {
 		content: "";
 		position: fixed;
-		inset: auto 0 0;
-		height: 30vh;
+		inset: 0;
+		z-index: -2;
+		background:
+			radial-gradient(ellipse 36% 28% at 50% 52%, #15100dcc, #15100d73 60%, transparent),
+			linear-gradient(180deg, #15100d66, transparent 30%),
+			var(--painting) center 60% / cover;
+	}
+	.start::before {
+		content: "";
+		position: fixed;
+		inset: -260px -20px 0;
 		z-index: -1;
-		background: var(--seigaiha);
-		opacity: 0.55;
-		mask-image: linear-gradient(transparent, #000 70%);
-		animation: fj-tide 18s linear infinite;
+		background: var(--petals);
+		pointer-events: none;
+		animation: fj-fall 18s linear infinite, fj-sway 5s ease-in-out infinite alternate;
+		will-change: transform;
 	}
 	.start h1 { font-size: 2.8rem; filter: drop-shadow(0 2px 0 #6e1610); }
-	.lead { color: #d8ccb4; }
+	.lead { color: #e6dbc6; text-shadow: 0 1px 2px #000000b3; }
 	.recent h2 { color: var(--titlebar-text); font-family: var(--font-display); font-weight: 800; letter-spacing: 0.12em; }
-	.recent-item { background: #1d1612e6; }
+	.recent-item { background: #1d1612e6; backdrop-filter: blur(4px); }
 	.recent-item:hover { background: var(--surface-2); border-color: var(--accent-2); }
 	.recent-item b { color: var(--titlebar-text); }
 
@@ -258,6 +393,7 @@ html[data-theme="feudal-japan"] {
 	.toast.error { background: #2a0d14; color: var(--danger); border-color: var(--danger); }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::after, .dot:is(.starting, .working, .attention) { animation: none; }
+		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention), #agent-pane::before, #agent-pane > .pane-head::before { animation: none; }
+		#explorer > .pane-head::after, #explorer::after, #agent-pane::after, #agent-pane > .pane-head::after { display: none; }
 	}
 }

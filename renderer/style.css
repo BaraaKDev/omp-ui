@@ -741,7 +741,7 @@ dialog form, .theme-dialog { display: grid; gap: 16px; }
 	--font-editor: var(--font-mono);
 	--ui-weight: 500;
 }
-.theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"]) { background: var(--backdrop); }
+.theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"]) { background: var(--backdrop); }
 .theme-card:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"], [data-theme="cozy-cabin"]) .mini .sel { background: var(--accent-2); }
 
 html:is([data-theme="cyberpunk"], [data-theme="synthwave"], [data-theme="feudal-japan"], [data-theme="cozy-cabin"]) {
