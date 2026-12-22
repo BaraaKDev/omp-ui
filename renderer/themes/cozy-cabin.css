@@ -93,6 +93,16 @@
 	71% { opacity: 0.95; }
 	86% { opacity: 0.6; }
 }
+/* Same beat as cc-fire, so the fireplace brightens with its glow. */
+@keyframes cc-firelight {
+	0%, 100% { filter: brightness(0.86); }
+	13% { filter: brightness(1.12); }
+	27% { filter: brightness(0.92); }
+	42% { filter: brightness(1.28); }
+	58% { filter: brightness(1); }
+	71% { filter: brightness(1.2); }
+	86% { filter: brightness(0.9); }
+}
 @keyframes cc-sparks {
 	0% { opacity: 0; transform: translateY(12%); }
 	20% { opacity: 1; }
@@ -201,24 +211,53 @@ html[data-theme="cozy-cabin"] {
 
 	/*
 	 * ── Corners: a mug of coffee under the files, the fireplace under the agents ──
-	 * Each painting is the pane's own background, sized from the pane's width; the moving parts are
-	 * the pane's ::before and ::after, placed in the same units (cqw of the pane) so they stay on the
-	 * mug and the fire at any pane width. They sit behind the pane's contents.
+	 * Each corner is four layers: the pane's ::before, its head's ::before and ::after (the head is
+	 * not positioned, so these are placed in the pane too) and the pane's ::after, painted in that
+	 * order behind the pane's contents. All are sized in cqw of the pane, so they stay together at
+	 * any pane width, and move by transform, opacity and filter only, which the compositor animates
+	 * without repainting the pane.
 	 */
 	#explorer, #agent-pane { container-type: inline-size; isolation: isolate; }
-	#explorer {
-		background: url("/themes/art/coffee.webp") left 10px bottom 10px / min(170px, 80%) auto no-repeat, var(--surface);
-	}
-	#explorer::before, #explorer::after {
-		--mug: min(170px, 80cqw);
+	#explorer { --mug: min(170px, 80cqw); }
+	#agent-pane { --hearth: min(230px, 60cqw); }
+	:is(#explorer, #agent-pane)::before, :is(#explorer, #agent-pane)::after,
+	:is(#explorer, #agent-pane) > .pane-head::before, :is(#explorer, #agent-pane) > .pane-head::after {
 		content: "";
 		position: absolute;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	/* Behind the mug, a little cabin window: the snowy night outside, a wooden frame and a sill. */
+	#explorer::before {
+		left: calc(10px + 0.05 * var(--mug));
+		bottom: calc(10px + 0.24 * var(--mug));
+		width: calc(0.9 * var(--mug));
+		height: calc(0.98 * var(--mug));
+		box-sizing: border-box;
+		border: 4px solid #4a3221;
+		border-bottom-width: 7px;
+		border-radius: 48% 48% 4px 4px / 34% 34% 4px 4px;
+		background:
+			linear-gradient(90deg, transparent calc(50% - 1.5px), #4a3221 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+			linear-gradient(transparent calc(52% - 1.5px), #4a3221 calc(52% - 1.5px) calc(52% + 1.5px), transparent calc(52% + 1.5px)),
+			radial-gradient(ellipse at 50% 45%, transparent 50%, #cfe0f04d 100%),
+			var(--painting) 42% 18% / 200% auto;
+		box-shadow: 0 6px 16px #02060d99, inset 0 0 10px #02060d80;
+	}
+	#explorer > .pane-head::before {
+		left: 10px;
+		bottom: 10px;
+		width: var(--mug);
+		aspect-ratio: 1;
+		background: url("/themes/art/coffee.webp") center / 100% 100% no-repeat;
+	}
+	/* Steam from the cup: two sets of wisps taking turns. */
+	#explorer > .pane-head::after, #explorer::after {
 		left: calc(10px + 0.32 * var(--mug));
 		bottom: calc(10px + 0.7 * var(--mug));
 		width: calc(0.36 * var(--mug));
 		aspect-ratio: 100 / 125;
-		z-index: -1;
-		pointer-events: none;
 		background: url("/themes/art/steam.svg") center / 100% 100% no-repeat;
 		transform-origin: 50% 100%;
 		opacity: 0;
@@ -226,34 +265,26 @@ html[data-theme="cozy-cabin"] {
 	}
 	#explorer::after { animation-delay: -2.2s; scale: -1 1; }
 
-	#agent-pane {
-		background: url("/themes/art/fireplace.webp") right 8px bottom 34px / min(230px, 60%) auto no-repeat, var(--surface);
-	}
-	/* The pane head is not positioned, so its ::before is placed in the pane like the pane's own. */
-	#agent-pane::before, #agent-pane::after, #agent-pane > .pane-head::before {
-		--hearth: min(230px, 60cqw);
-		content: "";
-		position: absolute;
-		z-index: -1;
-		pointer-events: none;
-	}
-	/* Firelight: a warm glow on the opening that flickers and spills a little onto the pane around it. */
+	/* Firelight on the wall around the fireplace, flickering with the fire. */
 	#agent-pane::before {
-		right: calc(8px - 0.05 * var(--hearth));
-		bottom: calc(34px - 0.12 * var(--hearth));
-		width: calc(1.1 * var(--hearth));
-		height: calc(0.95 * var(--hearth));
-		background:
-			radial-gradient(closest-side at 50% 55%, #ffb24aa6, #ff8a2a59 35%, #ff7a1a1f 65%, transparent);
-		mix-blend-mode: screen;
+		right: calc(8px - 0.45 * var(--hearth));
+		bottom: 0;
+		width: calc(1.9 * var(--hearth));
+		height: calc(68px + 0.8 * var(--hearth));
+		background: radial-gradient(ellipse 50% 50%, #ffa04ab3, #ff7a1a52 45%, transparent 82%);
 		animation: cc-fire 2.6s linear infinite;
 	}
-	/*
-	 * Sparks rising from the logs and fading under the mantel: the falling snow, in reverse. Two
-	 * scatterings take turns so sparks keep coming. They move by transform and opacity only, which
-	 * the compositor animates without repainting the pane.
-	 */
-	#agent-pane::after, #agent-pane > .pane-head::before {
+	/* The fireplace itself, brightening and dimming with the flames. */
+	#agent-pane > .pane-head::before {
+		right: 8px;
+		bottom: 34px;
+		width: var(--hearth);
+		aspect-ratio: 1;
+		background: url("/themes/art/fireplace.webp") center / 100% 100% no-repeat;
+		animation: cc-firelight 2.6s linear infinite;
+	}
+	/* Sparks rising from the logs and fading under the mantel: the falling snow, in reverse. Two scatterings take turns. */
+	#agent-pane::after, #agent-pane > .pane-head::after {
 		right: calc(8px + 0.27 * var(--hearth));
 		bottom: calc(34px + 0.2 * var(--hearth));
 		width: calc(0.46 * var(--hearth));
@@ -272,7 +303,7 @@ html[data-theme="cozy-cabin"] {
 			var(--spark) 50% 46% / 8px 8px no-repeat,
 			var(--ember) 30% 34% / 8px 8px no-repeat;
 	}
-	#agent-pane > .pane-head::before {
+	#agent-pane > .pane-head::after {
 		background:
 			var(--ember) 35% 90% / 8px 8px no-repeat,
 			var(--spark) 57% 74% / 8px 8px no-repeat,
@@ -384,7 +415,7 @@ html[data-theme="cozy-cabin"] {
 	.toast.error { background: #2a1012; color: var(--danger); border-color: var(--danger); }
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention), #agent-pane::before { animation: none; }
-		#explorer::before, #explorer::after, #agent-pane::after, #agent-pane > .pane-head::before { display: none; }
+		.editor-empty::before, .start::before, .dot:is(.starting, .working, .attention), #agent-pane::before, #agent-pane > .pane-head::before { animation: none; }
+		#explorer > .pane-head::after, #explorer::after, #agent-pane::after, #agent-pane > .pane-head::after { display: none; }
 	}
 }
