@@ -6,11 +6,12 @@
 // "!!" runs one the agent does not get to see. "/" opens omp's commands. Images can be pasted or
 // attached, and each message can say which file is open in the editor. A second tab, "Process
 // summary", keeps the history of the agent's runs: who worked, how long, what it cost.
-import { EFFORT_LABEL, isDefaultAgent, modelName } from "/agents.js";
+import { APPROVAL_CACHED, APPROVALS, approvalOf, EFFORT_LABEL, isDefaultAgent, modelName } from "/agents.js";
 import { editorContext, onActiveFileChange } from "/editor.js";
 import { attachGhostText } from "/ghost.js";
 import { renderHelpers, resetHelpers, setHelperSummaries } from "/helpers.js";
 import { togglePane } from "/layout.js";
+import { createPicker } from "/picker.js";
 import { attachSlashMenu, resetCommands } from "/slash.js";
 import { renderSummaryEntry, RequestList, Transcript, UnfinishedNotice } from "/transcript.js";
 import { $, ask, baseName, call, fail, findModel, h, paneTabs, relativePath, sameData, selectedAgent, state, toast } from "/ui.js";
@@ -33,6 +34,45 @@ const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Matches the main process's limit; older entries drop off the end. */
 const MAX_SUMMARIES = 100;
+/** What each thinking effort means, in the effort picker. */
+const EFFORT_TEXT = {
+	auto: "omp picks the effort for each message: quick for simple ones, deeper for hard ones.",
+	off: "Answers straight away, without thinking first.",
+	minimal: "Barely thinks first. Fastest.",
+	low: "Thinks briefly.",
+	medium: "Thinks it through.",
+	high: "Thinks hard. Slower and costs more.",
+	xhigh: "Thinks very hard on difficult problems.",
+	max: "Thinks as long as the model allows. Slowest and most costly.",
+};
+/** The effort as a meter of five bars; Auto is a sparkle. */
+const EFFORT_BARS = { off: 0, minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 5, persistent: 5 };
+function effortIcon(level) {
+	const svg = body => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">${body}</svg>`;
+	if (level === "auto") {
+		return svg(
+			'<path fill="currentColor" d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"/><path fill="currentColor" d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z"/>',
+		);
+	}
+	const lit = EFFORT_BARS[level] ?? 3;
+	return svg(
+		[0, 1, 2, 3, 4]
+			.map(i => `<rect x="${2.2 + i * 4.2}" y="${17 - i * 3}" width="2.8" height="${4 + i * 3}" rx="1" fill="currentColor" opacity="${i < lit ? 1 : 0.28}"/>`)
+			.join(""),
+	);
+}
+
+const effortPicker = createPicker($("console-effort"), {
+	label: "How hard it thinks",
+	width: 330,
+	onPick: thinking => changeAgent({ thinking }),
+});
+const freedomPicker = createPicker($("console-freedom"), {
+	label: "How much freedom it gets",
+	note: "Helper agents can't ask you anything themselves, so unless this agent works without asking, it asks you before handing them work. A change restarts the agent between replies; the conversation is kept.",
+	width: 360,
+	onPick: approvalMode => changeAgent({ approvalMode }),
+});
 
 const transcript = new Transcript({ list: $("console-list"), scroller: $("term-log"), onChange: renderEmpty });
 const requests = new RequestList($("console-requests"));
@@ -135,7 +175,11 @@ function renderEmpty() {
 function renderTabs() {
 	const working = selectedAgent()?.status === "working";
 	const { view } = tabs;
-	for (const id of ["console-model", "console-effort", "console-new"]) $(id).classList.toggle("off-view", view !== "console");
+	for (const id of ["console-model", "console-effort", "console-freedom", "console-new"]) $(id).classList.toggle("off-view", view !== "console");
+	if (view !== "console") {
+		effortPicker.close();
+		freedomPicker.close();
+	}
 	const count = $("summary-list").childElementCount;
 	$("summary-clear").hidden = view !== "summary" || !count;
 	$("summary-empty").hidden = Boolean(count) || working;
@@ -212,15 +256,36 @@ async function clearSummaries() {
 
 function renderEffort(agent) {
 	const available = agent.thinkingLevels ?? ["auto", "off", ...(findModel(agent.provider, agent.modelId)?.thinking ?? [])];
-	const levels = [...new Set([...available, agent.thinking].filter(Boolean))];
-	const select = $("console-effort");
-	const key = levels.join(",");
-	if (select.dataset.levels !== key) {
-		select.dataset.levels = key;
-		select.replaceChildren(...levels.map(level => h("option", { value: level, text: `Thinking: ${EFFORT_LABEL[level] ?? level}` })));
-	}
-	select.value = agent.thinking ?? "";
-	select.hidden = !agent.thinking || levels.every(level => level === "off" || level === "auto");
+	// Auto first, as the recommended choice; the rest from no thinking up.
+	const levels = [...new Set([...available, agent.thinking].filter(Boolean))].sort((a, b) => (b === "auto") - (a === "auto"));
+	$("console-effort").hidden = !agent.thinking || levels.every(level => level === "off" || level === "auto");
+	effortPicker.set(
+		levels.map(level => {
+			const name = EFFORT_LABEL[level] ?? level;
+			return { value: level, icon: effortIcon(level), title: name, button: `Thinking: ${name}`, text: EFFORT_TEXT[level], recommended: level === "auto" };
+		}),
+		agent.thinking ?? null,
+	);
+}
+
+/** The agent's freedom; an omp setting outside the app's three choices is listed while it applies. */
+function renderFreedom(agent) {
+	const current = approvalOf(agent);
+	const choices = APPROVALS.some(option => option.value === current) ? APPROVALS : [...APPROVALS, current === APPROVAL_CACHED.value ? APPROVAL_CACHED : { value: current, title: current, icon: "" }];
+	freedomPicker.set(choices, current);
+}
+
+/** Applies a header pick to the open agent: shown at once, and put back if the agent refuses it. */
+function changeAgent(update) {
+	const agent = selectedAgent();
+	if (!agent) return;
+	const render = "thinking" in update ? renderEffort : renderFreedom;
+	render({ ...agent, ...update });
+	call("agents.update", { id: agent.id, ...update }).catch(err => {
+		fail(err);
+		const now = selectedAgent();
+		if (now) render(now);
+	});
 }
 
 /** Offers the open agent's guess at your next message while the box is empty and the agent waits. */
@@ -248,12 +313,12 @@ function renderConsole(previous) {
 	if (agent && (!previous || !sameData(previous.pending, agent.pending))) requests.render(agent);
 	unfinished.render(agent);
 	if (previous && previous.status === agent.status && previous.name === agent.name && previous.error === agent.error &&
-		previous.provider === agent.provider && previous.modelId === agent.modelId && previous.thinking === agent.thinking &&
+		previous.provider === agent.provider && previous.modelId === agent.modelId && previous.thinking === agent.thinking && previous.approvalMode === agent.approvalMode &&
 		previous.suggestion === agent.suggestion && sameData(previous.thinkingLevels, agent.thinkingLevels)) return;
 	renderTabs();
 	const shell = Boolean(agent) && shellAgents.has(agent.id);
 	$("term-input").disabled = !agent || shell;
-	for (const id of ["console-agent", "console-model", "console-new"]) $(id).hidden = !agent;
+	for (const id of ["console-agent", "console-model", "console-freedom", "console-new"]) $(id).hidden = !agent;
 	offerSuggestion(agent);
 	if (!agent) {
 		$("console-status").className = "dot asleep";
@@ -270,6 +335,7 @@ function renderConsole(previous) {
 	$("console-agent").title = `${agent.name} is open in the console. Pick another agent on the right to switch.`;
 	$("console-model").textContent = modelName(agent);
 	renderEffort(agent);
+	renderFreedom(agent);
 	$("console-working").hidden = !(agent.status === "starting" || agent.status === "working");
 	$("console-working-text").textContent = agent.status === "starting" ? `Starting ${agent.name}…` : "Working…";
 	$("term-stop").hidden = !(shell || agent.status === "working" || agent.status === "attention");
@@ -553,12 +619,4 @@ export function initConsole() {
 	$("term-stop").addEventListener("click", stopAgent);
 	$("console-new").addEventListener("click", startNewChat);
 	$("console-retry").addEventListener("click", () => state.selectedId && call("agents.open", { id: state.selectedId }).catch(fail));
-	$("console-effort").addEventListener("change", event => {
-		const agent = selectedAgent();
-		if (!agent) return;
-		call("agents.update", { id: agent.id, thinking: event.target.value }).catch(err => {
-			fail(err);
-			event.target.value = agent.thinking ?? "";
-		});
-	});
 }
