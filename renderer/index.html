@@ -266,6 +266,15 @@
 		</div>
 	</dialog>
 
+	<dialog id="dlg-image" class="image-viewer" aria-labelledby="iv-name">
+		<img id="iv-image" alt="">
+		<div class="dialog-actions">
+			<span id="iv-name" class="image-name"></span>
+			<button id="iv-reveal" class="btn" type="button">Show in folder</button>
+			<button class="btn primary" type="button" data-close>Close</button>
+		</div>
+	</dialog>
+
 	<div id="toasts" popover="manual" aria-live="polite"></div>
 	<script src="/monaco/vs/loader.js"></script>
 	<script type="module" src="/app.js"></script>

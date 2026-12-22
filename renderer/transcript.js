@@ -3,7 +3,7 @@
 import { openFile } from "/editor.js";
 import { buildAgentForm } from "/forms.js";
 import { renderMarkdown } from "/markdown.js";
-import { call, fail, findModel, h, plural, relativePath, resolvePath, sameData, state } from "/ui.js";
+import { $, baseName, call, fail, findModel, h, plural, relativePath, resolvePath, sameData, state } from "/ui.js";
 
 /** First line of a message that tells the agent which file the user has open. */
 const CONTEXT_LINE = /^\[Open in my editor: ([^\]\n]+)\]\n\n/;
@@ -224,7 +224,43 @@ function toolRequestText(item) {
 	return count ? JSON.stringify(args, null, 2) : "";
 }
 
+const imageUrl = file => `/@image?path=${encodeURIComponent(file)}`;
+
+/** Full-size view of one picture; closing it lets go of the image. */
+function viewImage(file) {
+	$("iv-image").src = imageUrl(file);
+	$("iv-name").textContent = baseName(file);
+	$("iv-reveal").onclick = () => call("image.reveal", { path: file }).catch(fail);
+	$("dlg-image").showModal();
+}
+$("dlg-image").addEventListener("close", () => $("iv-image").removeAttribute("src"));
+// A click on the dimmed backdrop lands on the dialog itself.
+$("dlg-image").addEventListener("click", event => {
+	if (event.target === event.currentTarget) event.currentTarget.close();
+});
+
+function renderPictures(files) {
+	return h(
+		"div",
+		{ class: "pictures" },
+		files.map(file => {
+			const name = baseName(file);
+			const image = h("img", { src: imageUrl(file), alt: name, loading: "lazy", decoding: "async" });
+			const button = h("button", { class: "picture", type: "button", title: `${name}: click to view full size`, onclick: () => viewImage(file) }, image);
+			image.addEventListener("error", () => button.replaceWith(h("span", { class: "picture-gone", text: `${name} is no longer on disk.` })), { once: true });
+			return button;
+		}),
+	);
+}
+
 function renderTool(item) {
+	const pictures = item.imageFiles ?? [];
+	// Each picture file is shown in place of the image the tool returned for it.
+	const card = renderToolCard(item, item.images - pictures.length);
+	return pictures.length ? h("div", { class: "tool-with-pictures" }, card, renderPictures(pictures)) : card;
+}
+
+function renderToolCard(item, unshown) {
 	const { title, detail, file } = toolSummary(item);
 	const running = item.status === "pending" || item.status === "running";
 	const mark = { done: "✓", error: "✕", stopped: "–" }[item.status] ?? "";
@@ -258,7 +294,7 @@ function renderTool(item) {
 			requestText ? [h("h4", { text: "What it ran" }), h("pre", { text: requestText })] : null,
 			h("h4", { text: item.status === "error" ? "What went wrong" : "Result" }),
 			h("pre", { text: result }),
-			item.images ? h("div", { text: `${plural(item.images, "image")} returned (not shown here).` }) : null,
+			unshown > 0 ? h("div", { text: `${plural(unshown, "image")} returned (not shown here).` }) : null,
 		),
 	);
 }
@@ -467,10 +503,14 @@ export function renderItem(item) {
 	}
 }
 
+/** A tool or thinking block, also when pictures are shown under it. */
+const blockOf = el => (el instanceof HTMLDetailsElement ? el : el.querySelector(":scope > details"));
+
 /** Replace an item without closing a tool or thinking block the user has expanded. */
 export function replaceItem(entry, item) {
 	const el = renderItem(item);
-	if (entry.el.open && el instanceof HTMLDetailsElement) el.open = true;
+	const block = blockOf(el);
+	if (block && blockOf(entry.el)?.open) block.open = true;
 	entry.el.replaceWith(el);
 	entry.el = el;
 	entry.item = item;

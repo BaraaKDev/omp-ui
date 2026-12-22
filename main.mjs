@@ -10,6 +10,8 @@ import { createBackend } from "./lib/backend.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = "app://ide";
+/** Pictures from agents load from here, as `/@image?path=<full path>`; the backend decides which. */
+const IMAGE_ROUTE = "/@image";
 const ASSET_ROOTS = [
 	["/monaco/", path.join(ROOT, "node_modules", "monaco-editor", "min")],
 	["/", path.join(ROOT, "renderer")],
@@ -73,8 +75,16 @@ function zoomBy(steps) {
 }
 const isExternal = url => /^(https?:|mailto:)/i.test(url);
 
-async function serveAsset(request) {
-	const pathname = decodeURIComponent(new URL(request.url).pathname);
+async function serveImage(backend, file) {
+	const image = await backend.image(file);
+	if (!image) return new Response("Not found", { status: 404 });
+	return new Response(image.bytes, { headers: { "content-type": image.type, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
+async function serveAsset(backend, request) {
+	const url = new URL(request.url);
+	const pathname = decodeURIComponent(url.pathname);
+	if (pathname === IMAGE_ROUTE) return serveImage(backend, url.searchParams.get("path"));
 	const [prefix, base] = ASSET_ROOTS.find(([start]) => pathname.startsWith(start));
 	const file = path.join(base, pathname === "/" ? "index.html" : pathname.slice(prefix.length));
 	if (!file.startsWith(base + path.sep)) return new Response("Not found", { status: 404 });
@@ -227,8 +237,6 @@ function createWindow(appearance, quit) {
 }
 
 async function start() {
-	protocol.handle("app", serveAsset);
-
 	const notices = [];
 	const backend = await createBackend({
 		ompBin: findOmp(),
@@ -251,6 +259,7 @@ async function start() {
 			applyAppearance,
 		},
 	});
+	protocol.handle("app", request => serveAsset(backend, request));
 
 	const handlers = {
 		...backend.handlers,

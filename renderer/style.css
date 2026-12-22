@@ -456,6 +456,13 @@ details.thinking > summary .title { flex: 1; }
 details.thinking .body { white-space: pre-wrap; overflow-wrap: anywhere; display: block; }
 .open-file { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-s); padding: 0 8px; cursor: pointer; font-size: 0.85em; color: var(--accent); flex: none; }
 .open-file:hover { background: var(--accent-soft); }
+.tool-with-pictures { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.pictures { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A fixed height keeps the transcript from jumping when a picture finishes loading. */
+.picture { padding: 0; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--code-bg); cursor: zoom-in; overflow: hidden; max-width: 100%; }
+.picture img { display: block; height: 240px; width: auto; max-width: 100%; object-fit: contain; }
+.picture:hover, .picture:focus-visible { border-color: var(--accent); }
+.picture-gone { color: var(--muted); font-size: 0.85rem; }
 
 .state { width: 16px; height: 16px; flex: none; display: grid; place-items: center; font-size: 0.85rem; font-weight: 700; }
 .state.done { color: var(--ok); }
@@ -629,6 +636,10 @@ dialog {
 	max-height: calc(100vh - 32px);
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog.image-viewer { width: fit-content; max-width: calc(100vw - 32px); padding: 12px; }
+dialog.image-viewer[open] { display: grid; gap: 12px; }
+.image-viewer img { display: block; max-width: calc(100vw - 58px); max-height: calc(100vh - 120px); margin: 0 auto; object-fit: contain; }
+.image-name { margin-right: auto; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 dialog h2 { font-size: 1.25rem; }
 dialog form, .theme-dialog { display: grid; gap: 16px; }
 .field, .model-list { display: grid; gap: 6px; min-width: 0; }
