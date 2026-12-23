@@ -535,7 +535,8 @@ details.thinking .body { white-space: pre-wrap; overflow-wrap: anywhere; display
 .request .kicker { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--warn); font-weight: 700; }
 .request .question { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .request pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 8px 10px; }
-.request .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* In a short console the answer buttons stay in view while the details scroll behind them. */
+.request .actions { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; bottom: -8px; z-index: 1; margin: 0 -12px -10px; padding: 8px 12px 10px; background: inherit; border-radius: 0 0 var(--radius-l) var(--radius-l); }
 .request .option-list { display: grid; gap: 6px; }
 .request .option-list .btn { text-align: left; white-space: normal; }
 .request .option-list small { display: block; color: var(--muted); }
@@ -618,6 +619,8 @@ details.thinking .body { white-space: pre-wrap; overflow-wrap: anywhere; display
 .ghosted::placeholder { color: transparent; }
 .ghost-key { flex: none; align-self: center; line-height: normal; margin: 0 1px 0 6px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-s); font-family: var(--font-ui); font-size: 0.7rem; color: var(--muted); }
 .hint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--muted); font-size: 0.78rem; padding: 5px 4px 0; }
+/* A sentence with inline code or emphasis: one flowing paragraph, not a row of flex items. */
+.hint.prose { display: block; }
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 0; }
 .attachment { position: relative; }
 .attachment img { width: 56px; height: 56px; object-fit: cover; border-radius: var(--radius-m); border: 1px solid var(--border); display: block; }
@@ -682,7 +685,7 @@ dialog form, .theme-dialog { display: grid; gap: 16px; }
 .popover .model-items { max-height: 320px; }
 
 /* The console header's pickers (picker.js): the current choice with its icon, and a list of choices. */
-.picker-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; width: auto; max-width: 260px; padding: 2px 6px 2px 7px; font-size: 0.8rem; white-space: nowrap; cursor: pointer; transition: border-color 0.12s; }
+.picker-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; width: auto; max-width: min(260px, 100%); padding: 2px 6px 2px 7px; font-size: 0.8rem; white-space: nowrap; cursor: pointer; transition: border-color 0.12s; }
 .picker-btn:hover, .picker-btn[aria-expanded="true"] { border-color: var(--accent); }
 .picker-text { overflow: hidden; text-overflow: ellipsis; }
 .picker-chevron { flex: none; opacity: 0.65; transition: transform 0.15s; }

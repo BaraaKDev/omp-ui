@@ -3,7 +3,7 @@ import { anyAgentBusy, initAgents, onAgentEvent, openAgentDialog, refreshModels,
 import { closeActive, closeAllTabs, dirtyCount, handleFsChange as refreshEditor, initEditor, saveActive, setEditorReadOnly } from "/editor.js";
 import { handleFsChange as refreshExplorer, initExplorer, showWorkspace } from "/explorer.js";
 import { initLayout, togglePane } from "/layout.js";
-import { focusConsole, initConsole, mentionFile, onConsoleEvent, startNewChat, stopAgent } from "/console.js";
+import { focusConsole, initConsole, mentionFile, onConsoleEvent, refreshFreedom, startNewChat, stopAgent } from "/console.js";
 import { initHelpers, setAgentPaneVisible } from "/helpers.js";
 import { resetCommands, setCommands } from "/slash.js";
 import { initThemes, openThemePicker } from "/themes.js";
@@ -177,6 +177,10 @@ try {
 			toast(event.message, event.kind);
 		} else if (event.type === "commands") {
 			setCommands(event.agentId, event.commands);
+		} else if (event.type === "approval") {
+			if (state.workspace?.root !== event.root) return;
+			state.workspace.approvalMode = event.approvalMode;
+			refreshFreedom();
 		} else {
 			// The list first, so the console redraws from the agent's newest state.
 			const previous = onAgentEvent(event);

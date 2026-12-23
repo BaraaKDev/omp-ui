@@ -547,6 +547,19 @@ function openSettings(id) {
 	$("s-name").value = agent.name;
 	$("s-instructions").value = agent.instructions ?? "";
 	$("s-console-note").hidden = !isDefault;
+	if (isDefault) {
+		// omp's setting can be one the three choices don't cover; then say which one applies now.
+		const inherited = agent.approvalMode ? null : approvalOf(agent);
+		const other = inherited && !APPROVALS.some(option => option.value === inherited);
+		const current = inherited === APPROVAL_CACHED.value ? APPROVAL_CACHED.title : inherited;
+		$("s-console-note").replaceChildren(
+			"This is the folder's default agent: omp started just like ",
+			h("code", { text: "omp" }),
+			" in a terminal. It follows omp's own permission setting",
+			other ? h("span", {}, " (right now ", h("b", { text: current }), ")") : "",
+			" until you pick one here, and it can't be deleted.",
+		);
+	}
 	$("s-delete").hidden = isDefault;
 	renderApprovalChoices($("s-approval"), "s-approval", approvalOf(agent));
 	showFormError("settings-form-error", "");

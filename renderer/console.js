@@ -318,6 +318,9 @@ function renderConsole(previous) {
 	renderTabs();
 	const shell = Boolean(agent) && shellAgents.has(agent.id);
 	$("term-input").disabled = !agent || shell;
+	// A new permission setting restarts omp, which would cut the command off.
+	$("console-freedom").disabled = shell;
+	if (shell) freedomPicker.close();
 	for (const id of ["console-agent", "console-model", "console-freedom", "console-new"]) $(id).hidden = !agent;
 	offerSuggestion(agent);
 	if (!agent) {
@@ -574,9 +577,41 @@ export async function startNewChat() {
 	if (confirmed) call("agents.newChat", { id: agent.id }).catch(fail);
 }
 
-export function stopAgent() {
+export async function stopAgent() {
 	const agent = selectedAgent();
-	if (agent) call(shellAgents.has(agent.id) ? "agents.abortBash" : "agents.abort", { id: agent.id }).catch(fail);
+	if (!agent) return;
+	if (shellAgents.has(agent.id)) return call("agents.abortBash", { id: agent.id }).catch(fail);
+	let restored;
+	try {
+		restored = await call("agents.abort", { id: agent.id });
+	} catch (err) {
+		return fail(err);
+	}
+	if (!restored?.length) return;
+	// Notes it hadn't read yet go back into the message box, as Esc does in omp's terminal.
+	const texts = restored.map(note => note.text.trim()).filter(Boolean);
+	if (shownId !== agent.id) {
+		saveDraft(agent.id, [...texts, loadDraft(agent.id)].filter(Boolean).join(" "));
+		return;
+	}
+	const input = $("term-input");
+	ghost.reset();
+	input.value = [...texts, input.value.trim()].filter(Boolean).join(" ");
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	const images = restored.flatMap(note => note.images).map((image, index) => ({
+		name: `image ${index + 1}`,
+		mimeType: image.mimeType,
+		data: image.data,
+		url: `data:${image.mimeType};base64,${image.data}`,
+	}));
+	if (images.length) setAttachments(attachments.concat(images).slice(0, MAX_IMAGES));
+	focusConsole();
+}
+
+/** omp's own permission setting for the folder changed; the default agent shows the new one. */
+export function refreshFreedom() {
+	const agent = selectedAgent();
+	if (agent) renderFreedom(agent);
 }
 
 export function initConsole() {

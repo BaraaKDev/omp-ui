@@ -117,9 +117,18 @@ export function createPicker(button, { label, note = null, width = 320, onPick }
 			event.stopPropagation();
 			close({ focus: true });
 		} else if (event.key === "Tab") {
-			close();
+			// The list sits at the end of the page; Tab carries on from its button instead.
+			close({ focus: true });
 		}
 	});
+	// Focus leaving for somewhere else (a click elsewhere, a shortcut) closes the list.
+	list.addEventListener("focusout", event => {
+		if (!list.contains(event.relatedTarget) && event.relatedTarget !== button) close();
+	});
+	// Hiding the button (the console pane closing, another tab) takes its list with it.
+	new ResizeObserver(() => {
+		if (!button.offsetParent) close();
+	}).observe(button);
 	document.addEventListener("pointerdown", event => {
 		if (!list.hidden && !list.contains(event.target) && !button.contains(event.target)) close();
 	});
