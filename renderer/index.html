@@ -80,6 +80,11 @@
 						<button id="tab-summary" class="pane-title pane-tab" type="button" role="tab" aria-controls="summary-view" data-view="summary">Process summary<span id="summary-badge" class="tab-badge" hidden></span></button>
 					</div>
 					<div class="console-info">
+						<span id="console-timer" class="console-timer" hidden>
+							<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+							<span id="console-timer-text"></span>
+						</span>
+						<button id="console-sound" class="icon-btn" type="button" aria-pressed="true"></button>
 						<span id="console-agent" class="console-agent"></span>
 						<button id="console-model" class="text-btn console-model" type="button" title="Change this agent's model. Helper agents keep the models omp has set for them."></button>
 						<button id="console-effort" class="picker-btn" type="button" title="How hard the model thinks before answering"></button>

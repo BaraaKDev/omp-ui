@@ -8,8 +8,8 @@ It gives you:
 
 - A file explorer and a code editor (Monaco, the editor from VS Code).
 - **Your agents**: a searchable list of omp agents, each with its own model, thinking level and freedom (how often it asks before acting), all of which you can change from the console's header. Helper agents follow their agent's freedom: unless it works without asking, it asks you before handing them work. Each card shows whether the agent is idle, working, waiting for you or asleep.
-- **omp console**: talk to the selected agent. Type `/` for omp's commands, `!` to run a shell command the agent can see, `!!` for one it can't. omp suggests your next message, and the rest of a word as you type (press Tab to take it). Pictures an agent generates (with omp's `generate_image` enabled) or opens show right in the conversation; click one to see it full size.
-- **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did.
+- **omp console**: talk to the selected agent. Type `/` for omp's commands, `!` to run a shell command the agent can see, `!!` for one it can't. omp suggests your next message, and the rest of a word as you type (press Tab to take it). Pictures an agent generates (with omp's `generate_image` enabled) or opens show right in the conversation; click one to see it full size. A timer in the console's header counts up while the agent works on a request, then shows how long it took, and a chime plays when an agent finishes one (click the speaker to mute it).
+- **Helper agents**: watch the `smol`, `task` and other subagents an agent starts, live, and read what each one did. Each request folds open to the helpers that worked on it; the newest starts open.
 - **Process summary**: after each completed agent run, how many agents worked on it, how long it took, the tokens used and an estimated cost in Canadian dollars.
 - Conversations, drafts and summaries are saved automatically. Unfinished work can be resumed after a restart.
 - Six themes: Basic Dark, Basic Light, Cyberpunk, Synthwave, Feudal Japan and Cozy Cabin.

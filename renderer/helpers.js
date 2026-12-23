@@ -26,8 +26,13 @@ const panel = new SubagentPanel($("console-subagents"), openHelper);
 const history = new Map();
 let historyDirty = false;
 let historyModels;
-const live = h("section", { class: "helper-run live" });
-const liveGroups = new LiveHelperGroups(live, openHelper);
+/** Runs opened or closed against their default (only the newest is open), by start time. */
+const toggled = new Map();
+const liveBody = h("div", { class: "helper-run-body" });
+const live = h("details", { class: "helper-run live", open: true, ontoggle: () => remember(liveStart, live.open, true) }, liveBody);
+const liveGroups = new LiveHelperGroups(liveBody, openHelper);
+/** When the run shown in `live` started. */
+let liveStart;
 let open = null;
 let refreshTimer = 0;
 let paneVisible;
@@ -41,23 +46,48 @@ export function showAgentView(next) {
 	tabs.show(next);
 }
 
+function remember(start, isOpen, byDefault) {
+	if (isOpen === byDefault) toggled.delete(start);
+	else toggled.set(start, isOpen);
+}
+
 function runHeader(prompt, when) {
 	return h(
-		"div",
+		"summary",
 		{ class: "helper-run-head" },
 		h("span", { class: "run-prompt", text: prompt || "An earlier run", title: prompt || null }),
 		h("span", { class: "run-when", text: when }),
 	);
 }
 
+/** A finished run: a line with what was asked, which opens to its helpers. They're built on first opening. */
+function historyRun(start, run, byDefault) {
+	const when = new Date(start).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+	const entry = h("details", { class: "helper-run" }, runHeader(run.prompt, when));
+	let built = false;
+	const build = () => {
+		if (built) return;
+		built = true;
+		entry.append(h("div", { class: "helper-run-body" }, helperGroups(run.subagents, sub => openHelper(start, sub.id))));
+	};
+	entry.addEventListener("toggle", () => {
+		remember(start, entry.open, byDefault);
+		if (entry.open) build();
+	});
+	const isOpen = toggled.get(start) ?? byDefault;
+	if (isOpen) build();
+	entry.open = isOpen;
+	return entry;
+}
+
 function renderList(agent) {
 	const list = $("helpers-list");
 	if (historyDirty || historyModels !== state.models) {
 		const fragment = document.createDocumentFragment();
+		let newest = true;
 		for (const [start, run] of history) {
-			const when = new Date(start).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
-			const groups = helperGroups(run.subagents, sub => openHelper(start, sub.id));
-			fragment.append(h("section", { class: "helper-run" }, runHeader(run.prompt, when), groups));
+			fragment.append(historyRun(start, run, newest));
+			newest = false;
 		}
 		list.replaceChildren(fragment);
 		historyDirty = false;
@@ -65,7 +95,11 @@ function renderList(agent) {
 	}
 	liveGroups.render(agent);
 	if (agent?.subagents.length) {
-		const prompt = agent.currentRun.prompt;
+		const { prompt, startedAt } = agent.currentRun;
+		if (startedAt !== liveStart) {
+			liveStart = startedAt;
+			live.open = toggled.get(startedAt) ?? true;
+		}
 		const header = live.querySelector(".helper-run-head");
 		if (!header) live.prepend(runHeader(prompt, "running now"));
 		else if (header.firstElementChild.title !== (prompt || "")) header.replaceWith(runHeader(prompt, "running now"));
@@ -203,6 +237,8 @@ export function setHelperSummaries(list) {
 
 export function resetHelpers() {
 	history.clear();
+	toggled.clear();
+	liveStart = undefined;
 	historyDirty = false;
 	$("helpers-list").replaceChildren();
 	liveGroups.render(null);

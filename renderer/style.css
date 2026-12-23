@@ -286,9 +286,9 @@ select { width: auto; cursor: pointer; }
 .console-list, .summary-list { display: flex; flex-direction: column; gap: 8px; }
 .run-entry { border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface-2); }
 .run-entry > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 7px 12px; cursor: pointer; list-style: none; }
-.run-entry > summary::-webkit-details-marker, details.block > summary::-webkit-details-marker { display: none; }
-.run-entry > summary::after, details.block > summary::after { content: "▸"; color: var(--muted); }
-.run-entry[open] > summary::after, details.block[open] > summary::after { content: "▾"; }
+.run-entry > summary::-webkit-details-marker, details.block > summary::-webkit-details-marker, .helper-run > summary::-webkit-details-marker { display: none; }
+.run-entry > summary::after, details.block > summary::after, .helper-run > summary::after { content: "▸"; color: var(--muted); }
+.run-entry[open] > summary::after, details.block[open] > summary::after, .helper-run[open] > summary::after { content: "▾"; }
 .run-prompt { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-prompt::before, #terminal .msg-user::before, .unfinished-prompt::before { content: "❯ "; color: var(--accent); }
 .run-tag { font-family: var(--font-ui); font-size: 0.72rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-pill); padding: 0 6px; margin-right: 6px; }
@@ -305,6 +305,10 @@ select { width: auto; cursor: pointer; }
 .console-info { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 8px; min-width: 0; max-width: 100%; min-height: 34px; }
 .console-agent, .console-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .console-agent { font-weight: 700; font-size: 0.85rem; }
+.console-timer { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.console-timer.running { color: var(--accent); font-weight: 600; }
+#console-sound { flex: none; }
+#console-sound[aria-pressed="false"] { opacity: 0.55; }
 .console-model { max-width: 220px; font-size: 0.82rem; color: var(--text); }
 .console-info .text-btn { flex: none; }
 /* The conversation's controls only matter on its own tab. */
@@ -361,8 +365,11 @@ select { width: auto; cursor: pointer; }
 
 /* Helper agents of the omp console: one card per run, newest first; a helper opens to its transcript. */
 .helpers-list { padding: 10px; gap: 10px; }
-.helper-run { border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); padding: 8px 10px; display: grid; gap: 8px; }
+.helper-run { flex: none; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); }
 .helper-run.live { border-color: var(--accent); }
+.helper-run > summary { padding: 8px 10px; cursor: pointer; list-style: none; }
+.helper-run > summary:hover .run-prompt { color: var(--accent); }
+.helper-run-body { display: grid; gap: 8px; padding: 0 10px 8px; }
 .helper-run-head .run-prompt { flex: 1; min-width: 0; }
 .helper-run-head .run-when { flex: none; }
 .helper-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--backdrop); }

@@ -13,7 +13,7 @@ import { renderHelpers, resetHelpers, setHelperSummaries } from "/helpers.js";
 import { togglePane } from "/layout.js";
 import { createPicker } from "/picker.js";
 import { attachSlashMenu, resetCommands } from "/slash.js";
-import { renderSummaryEntry, RequestList, Transcript, UnfinishedNotice } from "/transcript.js";
+import { formatDuration, renderSummaryEntry, RequestList, Transcript, UnfinishedNotice } from "/transcript.js";
 import { $, ask, baseName, call, fail, findModel, h, paneTabs, relativePath, sameData, selectedAgent, state, toast } from "/ui.js";
 
 const STATUS_LABEL = {
@@ -28,6 +28,11 @@ const SHARE_FILE_KEY = "omp-ide:share-file";
 const VIEW_KEY = "omp-ide.console-view";
 const DRAFT_KEY = "omp-ide:draft:";
 const HISTORY_KEY = "omp-ide:console-history";
+const SOUND_KEY = "omp-ide:done-sound";
+const SOUND_ON_ICON =
+	'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+const SOUND_OFF_ICON =
+	'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
 const MAX_HISTORY = 200;
 const MAX_HISTORY_CHARS = 512 * 1024;
 const MAX_IMAGES = 8;
@@ -104,6 +109,15 @@ let unseen = 0;
 let summaryLoads = 0;
 /** The open agent's run summaries, oldest first, as the main process keeps them. */
 let runHistory = [];
+/** Ticks the request timer while the open agent has a run going. */
+let timerClock = 0;
+/** The run being timed, `{ id, startedAt }`, and the open agent's last finished one, `{ id, ms }`. */
+let timedRun = null;
+let lastRun = null;
+/** agent id → start of the run you stopped; it ends without the chime. */
+const stoppedRuns = new Map();
+let soundOn = localStorage.getItem(SOUND_KEY) !== "off";
+let audio = null;
 
 function readHistory() {
 	try {
@@ -172,6 +186,58 @@ function renderEmpty() {
 	);
 }
 
+/** Counts up while the open agent works on a request, then shows how long the last one took. */
+function renderTimer(agent = selectedAgent()) {
+	const startedAt = agent?.currentRun?.startedAt;
+	if (startedAt) {
+		timedRun = { id: agent.id, startedAt };
+		timerClock ||= setInterval(renderTimer, 1000);
+		return showTimer(Date.now() - startedAt, true);
+	}
+	clearInterval(timerClock);
+	timerClock = 0;
+	// The run just ended. Its summary, with the recorded time, follows shortly.
+	if (agent && timedRun?.id === agent.id) lastRun = { id: agent.id, ms: Date.now() - timedRun.startedAt };
+	timedRun = null;
+	if (agent && lastRun?.id === agent.id) showTimer(lastRun.ms, false);
+	else $("console-timer").hidden = true;
+}
+
+function showTimer(ms, running) {
+	const timer = $("console-timer");
+	timer.hidden = false;
+	timer.classList.toggle("running", running);
+	timer.title = running ? "Time since this request started" : "How long the last request took";
+	$("console-timer-text").textContent = running ? formatDuration(ms) : `Took ${formatDuration(ms)}`;
+}
+
+/** A short two-note chime (A5, then E6) for a finished request, synthesized so no sound file ships. */
+function playChime() {
+	if (!soundOn) return;
+	audio ??= new AudioContext();
+	if (audio.state === "suspended") audio.resume();
+	const start = audio.currentTime + 0.02;
+	[880, 1318.5].forEach((frequency, i) => {
+		const at = start + i * 0.13;
+		const tone = new OscillatorNode(audio, { type: "sine", frequency });
+		const volume = new GainNode(audio, { gain: 0 });
+		volume.gain.setValueAtTime(0.0001, at);
+		volume.gain.exponentialRampToValueAtTime(0.2, at + 0.02);
+		volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.6);
+		tone.connect(volume).connect(audio.destination);
+		tone.start(at);
+		tone.stop(at + 0.65);
+	});
+}
+
+function renderSound() {
+	const button = $("console-sound");
+	button.innerHTML = soundOn ? SOUND_ON_ICON : SOUND_OFF_ICON;
+	button.setAttribute("aria-pressed", String(soundOn));
+	button.setAttribute("aria-label", "Chime when a request finishes");
+	button.title = soundOn ? "A chime plays when an agent finishes a request. Click to mute it." : "Chime muted. Click to hear one when an agent finishes a request.";
+}
+
 function renderTabs() {
 	const working = selectedAgent()?.status === "working";
 	const { view } = tabs;
@@ -206,6 +272,10 @@ async function loadSummaries(agentId) {
 		for (const item of recent) if (!known.has(item.id)) runHistory.push(item);
 		if (runHistory.length > MAX_SUMMARIES) runHistory.splice(0, runHistory.length - MAX_SUMMARIES);
 	}
+	if (!lastRun && runHistory.length) {
+		lastRun = { id: agentId, ms: runHistory.at(-1).durationMs };
+		renderTimer();
+	}
 	// Newest first, with only the newest opened up.
 	const fragment = document.createDocumentFragment();
 	for (let i = runHistory.length - 1; i >= 0; i--) fragment.append(renderSummaryEntry(runHistory[i], i === runHistory.length - 1));
@@ -217,6 +287,8 @@ async function loadSummaries(agentId) {
 function addSummary(summary) {
 	if (runHistory.some(item => item.id === summary.id)) return;
 	runHistory.push(summary);
+	lastRun = { id: state.selectedId, ms: summary.durationMs };
+	renderTimer();
 	const list = $("summary-list");
 	// The newest run is the one opened up.
 	list.firstElementChild?.removeAttribute("open");
@@ -312,6 +384,7 @@ function renderConsole(previous) {
 	if (!previous || !sameData(previous.queue, agent.queue)) renderQueue(agent);
 	if (agent && (!previous || !sameData(previous.pending, agent.pending))) requests.render(agent);
 	unfinished.render(agent);
+	renderTimer(agent);
 	if (previous && previous.status === agent.status && previous.name === agent.name && previous.error === agent.error &&
 		previous.provider === agent.provider && previous.modelId === agent.modelId && previous.thinking === agent.thinking && previous.approvalMode === agent.approvalMode &&
 		previous.suggestion === agent.suggestion && sameData(previous.thinkingLevels, agent.thinkingLevels)) return;
@@ -321,7 +394,7 @@ function renderConsole(previous) {
 	// A new permission setting restarts omp, which would cut the command off.
 	$("console-freedom").disabled = shell;
 	if (shell) freedomPicker.close();
-	for (const id of ["console-agent", "console-model", "console-freedom", "console-new"]) $(id).hidden = !agent;
+	for (const id of ["console-sound", "console-agent", "console-model", "console-freedom", "console-new"]) $(id).hidden = !agent;
 	offerSuggestion(agent);
 	if (!agent) {
 		$("console-status").className = "dot asleep";
@@ -360,6 +433,8 @@ export function showConversation() {
 		$("term-input").value = id ? loadDraft(id) : "";
 		setAttachments([]);
 		resetHistory();
+		timedRun = null;
+		lastRun = null;
 	}
 	requests.clear();
 	unseen = 0;
@@ -389,6 +464,9 @@ export function onConsoleEvent(event, previous) {
 			break;
 		case "summary":
 			if (event.agentId === state.selectedId) addSummary(event.summary);
+			// Any agent of the folder finishing a request chimes, unless you stopped it yourself.
+			if (stoppedRuns.get(event.agentId) === event.summary.startedAt) stoppedRuns.delete(event.agentId);
+			else playChime();
 			// A finished run, like a finished turn in omp's terminal: guess the next message, unless
 			// you have already started writing one to this agent.
 			if (!loadDraft(event.agentId)) call("agents.suggestNext", { id: event.agentId }).catch(() => {});
@@ -581,10 +659,14 @@ export async function stopAgent() {
 	const agent = selectedAgent();
 	if (!agent) return;
 	if (shellAgents.has(agent.id)) return call("agents.abortBash", { id: agent.id }).catch(fail);
+	// The run's summary can arrive before the abort call returns.
+	const run = agent.currentRun?.startedAt;
+	if (run) stoppedRuns.set(agent.id, run);
 	let restored;
 	try {
 		restored = await call("agents.abort", { id: agent.id });
 	} catch (err) {
+		if (stoppedRuns.get(agent.id) === run) stoppedRuns.delete(agent.id);
 		return fail(err);
 	}
 	if (!restored?.length) return;
@@ -618,6 +700,13 @@ export function initConsole() {
 	attachSlashMenu({ input: $("term-input"), anchor: $("term-form"), agentId: () => state.selectedId });
 	ghost = attachGhostText({ input: $("term-input"), agentId: () => state.selectedId, onDismiss: (id, suggestion) => dismissed.set(id, suggestion) });
 	$("summary-clear").addEventListener("click", clearSummaries);
+	renderSound();
+	$("console-sound").addEventListener("click", () => {
+		soundOn = !soundOn;
+		localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off");
+		renderSound();
+		playChime();
+	});
 	renderTabs();
 	$("term-form").addEventListener("submit", event => {
 		event.preventDefault();
