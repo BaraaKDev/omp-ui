@@ -92,7 +92,43 @@ function buildDeck(deck) {
 	return wrap;
 }
 
-const labelText = input => (input.labels[0]?.textContent ?? "").trim().toLowerCase();
+/**
+ * The label naming `input`. Found by hand rather than via `input.labels`: the form isn't in the page
+ * yet, and Chromium only looks for labels in the page.
+ */
+function captionOf(input, form) {
+	const wrapping = input.closest("label");
+	if (wrapping && form.contains(wrapping)) return wrapping;
+	return input.id ? form.querySelector(`label[for="${CSS.escape(input.id)}"]`) : null;
+}
+
+const labelText = (input, form) => (captionOf(input, form)?.textContent ?? "").trim().toLowerCase();
+
+/**
+ * Gives each radio and checkbox one row: the box, then its words, which wrap beside it. Inside a
+ * label the words go into one `.ask-choice-text` (so inline code doesn't become a separate flex
+ * item); a box followed by its `<label for>` is wrapped with it in an `.ask-choice` row.
+ */
+function layoutChoices(form) {
+	for (const input of form.querySelectorAll("input[type=radio], input[type=checkbox]")) {
+		if (input.closest(".deck")) continue;
+		const caption = captionOf(input, form);
+		if (!caption) continue;
+		if (caption.contains(input)) {
+			if (input.parentElement !== caption) continue;
+			const text = document.createElement("span");
+			text.className = "ask-choice-text";
+			text.append(...[...caption.childNodes].filter(node => node !== input));
+			caption.classList.add("ask-choice");
+			caption.append(text);
+		} else if (input.nextElementSibling === caption) {
+			const row = document.createElement("div");
+			row.className = "ask-choice";
+			input.before(row);
+			row.append(input, caption);
+		}
+	}
+}
 
 function groupsOf(form) {
 	const groups = new Map();
@@ -108,7 +144,7 @@ function groupsOf(form) {
 /** omp accepts one free-text answer for any radio/checkbox group of two or more options. */
 function addOtherOptions(form) {
 	for (const inputs of groupsOf(form)) {
-		if (inputs.length < 2 || inputs.every(input => input.matches(":disabled")) || inputs.some(input => labelText(input) === "other")) continue;
+		if (inputs.length < 2 || inputs.every(input => input.matches(":disabled")) || inputs.some(input => labelText(input, form) === "other")) continue;
 		const last = inputs[inputs.length - 1];
 		const label = document.createElement("label");
 		label.className = "other";
@@ -127,9 +163,8 @@ function addOtherOptions(form) {
 			if (toggle.checked) text.focus();
 			text.setCustomValidity("");
 		});
-		label.append(toggle, " ", text);
-		const caption = last.labels[0];
-		(caption && (caption.contains(last) || last.nextElementSibling === caption) ? caption : last).after(label);
+		label.append(toggle, text);
+		(last.closest(".ask-choice") ?? last).after(label);
 	}
 }
 
@@ -192,6 +227,7 @@ export function buildAgentForm(html) {
 		controlIds.set(label, controlIds.get(control));
 	}
 	copyChildren(parsed.body, form, controlIds);
+	layoutChoices(form);
 	addOtherOptions(form);
 	return {
 		form,

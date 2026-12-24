@@ -561,6 +561,10 @@ details.thinking .body { white-space: pre-wrap; overflow-wrap: anywhere; display
 .agent-form label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .agent-form label:not(.other):has(> input[type="text"], > input[type="number"], > textarea, > select) { align-items: stretch; flex-direction: column; gap: 4px; }
 .agent-form label.other { flex-wrap: nowrap; }
+/* A radio or checkbox with its words wrapping beside it, the box level with the first line. */
+.agent-form .ask-choice { display: flex; gap: 8px; align-items: flex-start; flex-wrap: nowrap; }
+.agent-form .ask-choice > input { flex: none; margin-top: 0.2em; }
+.agent-form :is(.ask-choice-text, .ask-choice > label) { flex: 1; min-width: 0; }
 .agent-form img { max-width: 100%; max-height: 240px; border-radius: var(--radius-s); }
 .deck { display: grid; gap: 8px; }
 .deck-card { border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); padding: 10px 12px; display: grid; gap: 8px; }
